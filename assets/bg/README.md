@@ -1,7 +1,7 @@
 # Workbench wallpaper
 
-Put 维什戴尔压好的 `wallpaper.webp` here (about 197KB). The original official art is **not** packed into `inject.js`.
+`wallpaper.webp`（约 197KB）已经在这个目录里，由本地守护进程在 `127.0.0.1` 提供，不打进 `inject.js`。
 
-The local daemon serves this file on `127.0.0.1` only. The skin paints it on the sidebar, activity bar, title bar, status bar, and chat panel at about 20% opacity. The editor and terminal stay solid.
+立绘只铺在侧栏、活动栏、顶栏、状态栏和对话区，约 20% 透明度；编辑器和终端保持实色。
 
-This is official Arknights art (可露希尔). Keep it on the machine that runs `npm start` unless the owner decides to put it in the public repo.
+这是官方立绘。不要把 11MB 原图、`workbench.jpg` 或视频加进仓库。
