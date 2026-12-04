@@ -47,30 +47,30 @@
 /* 映射到 Antigravity 2.0 独立版语义色（覆盖 html 行内主题变量） */
 html.cl-closure-skin {
   background: var(--cl-bg) !important;
-  --background: rgba(10, 11, 22, 0.74) !important;
-  --content: rgba(10, 11, 22, 0.72) !important;
+  --background: rgba(10, 11, 22, 0.28) !important;
+  --content: rgba(10, 11, 22, 0.26) !important;
   --foreground: var(--cl-text) !important;
   --primary: var(--cl-violet) !important;
   --primary-foreground: #ffffff !important;
   --link: var(--cl-cyan) !important;
-  --secondary: color-mix(in srgb, var(--cl-violet) 18%, transparent) !important;
+  --secondary: color-mix(in srgb, var(--cl-violet) 22%, rgba(10, 11, 22, 0.65)) !important;
   --secondary-foreground: var(--cl-text) !important;
-  --muted: color-mix(in srgb, var(--cl-violet) 10%, transparent) !important;
+  --muted: color-mix(in srgb, var(--cl-violet) 12%, rgba(10, 11, 22, 0.5)) !important;
   --muted-foreground: var(--cl-muted) !important;
-  --sidebar: rgba(6, 7, 15, 0.78) !important;
+  --sidebar: rgba(6, 7, 15, 0.48) !important;
   --sidebar-secondary: color-mix(in srgb, var(--cl-violet) 22%, transparent) !important;
   --sidebar-muted: color-mix(in srgb, var(--cl-violet) 12%, transparent) !important;
-  --shell: rgba(6, 7, 15, 0.78) !important;
+  --shell: transparent !important;
   --card: rgba(16, 18, 40, 0.88) !important;
   --card-border: color-mix(in srgb, var(--cl-violet) 40%, transparent) !important;
   --border: color-mix(in srgb, var(--cl-violet) 32%, transparent) !important;
-  --glass: rgba(16, 18, 40, 0.88) !important;
+  --glass: rgba(16, 18, 40, 0.9) !important;
   --glass-border: color-mix(in srgb, var(--cl-cyan) 32%, transparent) !important;
-  --onyx-frame: rgba(6, 7, 15, 0.76) !important;
-  --onyx-well: rgba(10, 11, 22, 0.72) !important;
-  --onyx-raised: rgba(18, 20, 43, 0.86) !important;
-  --onyx-selected: color-mix(in srgb, var(--cl-violet) 30%, rgba(18, 20, 43, 0.88)) !important;
-  --onyx-key: rgba(27, 29, 61, 0.9) !important;
+  --onyx-frame: transparent !important;
+  --onyx-well: rgba(10, 11, 22, 0.28) !important;
+  --onyx-raised: rgba(18, 20, 43, 0.88) !important;
+  --onyx-selected: color-mix(in srgb, var(--cl-violet) 32%, rgba(18, 20, 43, 0.9)) !important;
+  --onyx-key: rgba(27, 29, 61, 0.92) !important;
   --home-glow: color-mix(in srgb, var(--cl-violet) 22%, transparent) !important;
 }
 
