@@ -55,6 +55,8 @@ const payload = {
   typography,
   dict,
   i18n: read("src/i18n-runtime.js"),
+  petCss: read("src/pet.css"),
+  pet: read("src/pet.js"),
   boot: read("src/boot.js"),
 };
 
@@ -63,7 +65,9 @@ window.__cl_tokens_css = ${JSON.stringify(payload.tokens)};
 window.__cl_theme_css = ${JSON.stringify(payload.theme)};
 window.__cl_typography_css = ${JSON.stringify(payload.typography)};
 window.__cl_i18n_dict = ${JSON.stringify(payload.dict)};
+window.__cl_pet_css = ${JSON.stringify(payload.petCss)};
 ${payload.i18n}
+${payload.pet}
 ${payload.boot}
 `;
 
@@ -130,6 +134,14 @@ const previewHtml = `<!doctype html>
       <div class="bubble">Proceed</div>
       <div class="bubble">Cancel</div>
       <div class="bubble" data-user-message>用户原句：Save this File, do not translate me.</div>
+      <div class="usage-fixture" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+        Gemini Models
+        Five Hour Limit Remaining 72%
+        Weekly Limit Remaining 90%
+        Claude and GPT models
+        Five Hour Limit Remaining 41%
+        Weekly Limit Remaining 80%
+      </div>
     </div>
   </div>
   <div id="workbench.parts.statusbar" class="statusbar">

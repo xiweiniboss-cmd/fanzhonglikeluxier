@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { readOfficialQuota } from "./quota-cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bundlePath = path.join(root, "dist-bundle", "inject.js");
@@ -22,6 +23,9 @@ const SOURCE_GLOBS = [
   "scripts/build.mjs",
   "src/boot.js",
   "src/i18n-runtime.js",
+  "src/pet.js",
+  "src/pet.css",
+  "src/quota-cli.mjs",
   "src/tokens.css",
   "src/theme.css",
   "user/typography.css",
@@ -202,7 +206,24 @@ async function injectTarget(wsUrl, source) {
 }
 
 const seen = new Set();
+const workbenches = new Map();
 let waitingLogged = false;
+
+async function pushQuota() {
+  const quota = await readOfficialQuota();
+  if (!quota || (!quota.gemini && !quota.claude && !quota.gpt)) return;
+  if (!workbenches.size) return;
+  const expression = `window.__cl_set_quota && window.__cl_set_quota(${JSON.stringify(quota)})`;
+  for (const [key, wsUrl] of workbenches) {
+    try {
+      await withCdp(wsUrl, async (call) => {
+        await call("Runtime.evaluate", { expression, returnByValue: false }, 8000);
+      });
+    } catch (err) {
+      console.warn(`quota push skip ${key}: ${err.message}`);
+    }
+  }
+}
 
 async function sweep(source) {
   let seenPort = false;
@@ -232,6 +253,7 @@ async function sweep(source) {
         }
         await injectTarget(t.webSocketDebuggerUrl, source);
         seen.add(key);
+        workbenches.set(key, t.webSocketDebuggerUrl);
         injected += 1;
         console.log(`injected ${t.title || t.url || t.id} via :${port}`);
       } catch (err) {
@@ -246,6 +268,7 @@ async function main() {
   const source = ensureBundle();
   if (once) {
     const { seenPort, injected } = await sweep(source);
+    if (seenPort) await pushQuota();
     if (!seenPort) {
       console.log("没有发现 Antigravity 调试端口（9222/9223）。注入挂了就当没皮肤：请用 --remote-debugging-port=9222 启动后再跑 npm start。");
       process.exit(2);
@@ -264,6 +287,7 @@ async function main() {
     }
     if (seenPort) waitingLogged = false;
     if (injected) console.log(`this sweep injected ${injected} target(s)`);
+    if (seenPort) await pushQuota();
     await new Promise((r) => setTimeout(r, pollMs));
   }
 }

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { parseUsage } from "../src/quota-cli.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bundle = fs.readFileSync(path.join(root, "dist-bundle/inject.js"), "utf8");
@@ -221,5 +222,66 @@ if (fileWord.nodeValue !== "文件") fail(`title File should be 文件, got ${fi
 if (conv.nodeValue !== "新建对话") fail(`New Conversation should be 新建对话, got ${conv.nodeValue}`);
 if (codeText.nodeValue !== "Save") fail("editor code was translated");
 if (userText.nodeValue !== "Save") fail("user message was translated");
+
+if (!bundle.includes("__cl_start_pet")) fail("missing pet runtime");
+if (!bundle.includes("window.__cl_pet_css")) fail("missing pet css payload");
+const pet = document.getElementById("cl-closure-pet");
+if (!pet) fail("pet was not mounted");
+if (pet.parentElement !== aux) fail("pet must mount on the chat panel, not elsewhere");
+if (editor.getElementById("cl-closure-pet")) fail("pet must not mount inside the editor");
+if (!pet.hasAttribute("data-cl-pet") || !pet.hasAttribute("data-ag-no-i18n")) fail("pet missing i18n skip attrs");
+const g0 = document.getElementById("cl-pet-val-gemini");
+const c0 = document.getElementById("cl-pet-val-claude");
+const p0 = document.getElementById("cl-pet-val-gpt");
+if (!g0 || !c0 || !p0) fail("pet quota rows missing");
+if (g0.textContent || c0.textContent || p0.textContent) fail("quota lines must start empty when unread");
+
+windowObj.__cl_set_quota({ gemini: "72%", claude: "41%", gpt: "41%" });
+if (g0.textContent !== "72%" || c0.textContent !== "41%" || p0.textContent !== "41%") {
+  fail(`set_quota did not paint, got ${g0.textContent}/${c0.textContent}/${p0.textContent}`);
+}
+
+windowObj.__cl_set_quota({ gemini: "", claude: "", gpt: "" });
+body.innerText = [
+  "Gemini Models",
+  "Five Hour Limit Remaining 72%",
+  "Weekly Limit Remaining 90%",
+  "Claude and GPT models",
+  "Five Hour Limit Remaining 41%",
+  "Weekly Limit Remaining 80%",
+].join("\n");
+windowObj.__cl_refresh_pet();
+if (g0.textContent !== "72%" || c0.textContent !== "41%" || p0.textContent !== "41%") {
+  fail(`dom scrape missed quotas, got ${g0.textContent}/${c0.textContent}/${p0.textContent}`);
+}
+
+const parsed = parseUsage(JSON.stringify({
+  status: "SUCCESS",
+  command: {
+    data: {
+      groups: [
+        {
+          name: "Gemini Models",
+          buckets: [
+            { id: "gemini-5h", window: "5h", remaining_fraction: 0.72 },
+            { id: "gemini-week", window: "weekly", remaining_fraction: 0.9 },
+          ],
+        },
+        {
+          name: "Claude and GPT models",
+          buckets: [
+            { id: "3p-5h", window: "five_hour", remaining_fraction: 0.41 },
+            { id: "3p-week", window: "weekly", remaining_fraction: 0.8 },
+          ],
+        },
+      ],
+    },
+  },
+}));
+if (!parsed || parsed.gemini !== "72%" || parsed.claude !== "41%" || parsed.gpt !== "41%") {
+  fail(`parseUsage mismatch: ${JSON.stringify(parsed)}`);
+}
+if (parseUsage("") !== null) fail("empty usage json must not invent numbers");
+if (parseUsage("{") !== null) fail("broken usage json must not invent numbers");
 
 console.log("smoke ok");

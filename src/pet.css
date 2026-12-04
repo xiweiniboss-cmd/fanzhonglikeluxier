@@ -1,0 +1,59 @@
+/* 对话区桌宠：只显示额度，不挡编辑器和输入。 */
+#cl-closure-pet {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+  font-family: var(--cl-font, "CLSR Pixel", sans-serif);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0;
+  color: var(--cl-text, #ece7f7);
+}
+
+#cl-closure-pet .cl-pet-figure {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border: 1px solid color-mix(in srgb, var(--cl-cyan, #35e0d0) 55%, transparent);
+  box-shadow: inset 0 0 8px var(--cl-glow, rgba(126, 14, 228, 0.35));
+  background:
+    linear-gradient(180deg, #c84cff 0 10px, #1a1230 10px 28px),
+    var(--cl-px-outer, #06070f);
+  position: relative;
+}
+#cl-closure-pet .cl-pet-figure::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 12px;
+  width: 16px;
+  height: 6px;
+  background: var(--cl-cyan, #35e0d0);
+  opacity: 0.85;
+}
+
+#cl-closure-pet .cl-pet-bubble {
+  min-width: 108px;
+  padding: 6px 8px;
+  background: var(--cl-card, rgba(16, 18, 40, 0.94));
+  border: 1px solid color-mix(in srgb, var(--cl-violet, #7e0ee4) 45%, transparent);
+  box-shadow: inset 0 0 10px var(--cl-glow, rgba(126, 14, 228, 0.28));
+}
+
+#cl-closure-pet .cl-pet-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: nowrap;
+}
+#cl-closure-pet .cl-pet-val {
+  color: var(--cl-cyan, #35e0d0);
+  min-height: 16px;
+  min-width: 2ch;
+  font-family: var(--cl-font-display, var(--cl-font, "CLSR Pixel", sans-serif));
+}

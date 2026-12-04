@@ -16,6 +16,9 @@ window.__cl_run_i18n = function () {
     if (el.closest && el.closest("[data-user-message], [data-message-author='user'], [data-role='user']")) {
       return true;
     }
+    if (el.closest && el.closest("[data-cl-pet], [data-ag-no-i18n]")) {
+      return true;
+    }
     return false;
   }
 

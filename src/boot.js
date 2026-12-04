@@ -43,11 +43,25 @@
     }
   }
 
+  function startPet() {
+    try {
+      if (typeof window.__cl_start_pet === "function") window.__cl_start_pet();
+    } catch (err) {
+      console.warn("[closure-skin] pet skipped:", err && err.message);
+    }
+  }
+
   function watchChatPanel() {
-    if (markChatPanel()) return;
+    if (markChatPanel()) {
+      startPet();
+      return;
+    }
     if (typeof MutationObserver !== "function") return;
     const mo = new MutationObserver(() => {
-      if (markChatPanel()) mo.disconnect();
+      if (markChatPanel()) {
+        startPet();
+        mo.disconnect();
+      }
     });
     mo.observe(document.documentElement, { childList: true, subtree: true });
   }
@@ -69,4 +83,5 @@
 
   if (document.body) runI18n();
   else document.addEventListener("DOMContentLoaded", runI18n, { once: true });
+  startPet();
 })();
