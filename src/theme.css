@@ -50,3 +50,9 @@
 }
 
 /* 注入失败时应可整体卸掉，不依赖某一版精确 DOM 结构；失败即忽略 */
+
+/* Antigravity 2.0 独立版性能优化：避免全屏 mix-blend-mode 触发软件合成重绘导致桌宠掉帧 */
+body.theme-standalone [data-chat-panel]::after {
+  mix-blend-mode: normal;
+  opacity: 0.38;
+}

@@ -63,8 +63,9 @@
   z-index: 1;
 }
 
-/* Antigravity 2.0 独立版：主容器内层使用半透明语义色，让可露希尔淡背景清晰透出 */
+/* Antigravity 2.0 独立版：主容器内层使用半透明语义色，让可露希尔淡背景清晰透出；用 scroll 避免每帧全屏重绘 */
 body.theme-standalone [data-chat-panel]::before {
+  background-attachment: scroll;
   opacity: 0.42;
-  filter: saturate(0.92) brightness(0.88);
+  filter: none;
 }

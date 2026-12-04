@@ -370,16 +370,27 @@ window.__cl_start_pet = function () {
     bubble.id = "cl-pet-bubble";
     bubble.setAttribute("hidden", "");
     const talk = el("div", { id: "cl-pet-talk", hidden: "" });
-    const video = el("video", {
+    const videoA = el("video", {
+      className: "cl-v-active",
       autoplay: "",
       loop: "",
       muted: "",
       playsinline: "",
+      preload: "auto",
     });
-    video.muted = true;
-    video.autoplay = true;
-    video.loop = true;
-    video.setAttribute("playsinline", "");
+    const videoB = el("video", {
+      autoplay: "",
+      loop: "",
+      muted: "",
+      playsinline: "",
+      preload: "auto",
+    });
+    for (const v of [videoA, videoB]) {
+      v.muted = true;
+      v.autoplay = true;
+      v.loop = true;
+      v.setAttribute("playsinline", "");
+    }
     pet = el(
       "div",
       {
@@ -389,7 +400,7 @@ window.__cl_start_pet = function () {
         "data-ag-no-i18n": "",
         "aria-label": "Model quota",
       },
-      [bubble, talk, video],
+      [bubble, talk, videoA, videoB],
     );
     pet.id = "cl-pet";
     const menu = buildMenu(pet);
@@ -409,67 +420,153 @@ window.__cl_start_pet = function () {
     return pet;
   }
 
-  function petVideo() {
+  function petVideos() {
     const pet = document.getElementById("cl-pet");
-    if (!pet) return null;
-    if (typeof pet.querySelector === "function") {
-      const v = pet.querySelector("video");
-      if (v) return v;
+    if (!pet) return [];
+    if (typeof pet.querySelectorAll === "function") {
+      return Array.from(pet.querySelectorAll("video"));
     }
+    const out = [];
     const kids = pet.children || [];
     for (let i = 0; i < kids.length; i++) {
       const name = kids[i].tagName || kids[i].nodeName || "";
-      if (String(name).toLowerCase() === "video") return kids[i];
+      if (String(name).toLowerCase() === "video") out.push(kids[i]);
     }
-    return null;
+    return out;
+  }
+
+  function activeAndStandby() {
+    const vs = petVideos();
+    if (vs.length === 0) return { active: null, standby: null };
+    if (vs.length === 1) return { active: vs[0], standby: vs[0] };
+    const isBActive = vs[1].classList && typeof vs[1].classList.contains === "function" && vs[1].classList.contains("cl-v-active");
+    return isBActive ? { active: vs[1], standby: vs[0] } : { active: vs[0], standby: vs[1] };
+  }
+
+  function safePlay(v) {
+    if (!v || typeof v.play !== "function") return;
+    try {
+      const p = v.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch {}
+  }
+
+  function preloadStandby(clipName) {
+    const pair = activeAndStandby();
+    if (!pair.standby || pair.standby === pair.active || !mediaBase || !clipName) return;
+    const url = mediaBase + clipName;
+    if (pair.standby.getAttribute("src") === url) return;
+    pair.standby.loop = false;
+    pair.standby.src = url;
+    pair.standby.setAttribute("src", url);
+    if (typeof pair.standby.pause === "function") {
+      try { pair.standby.pause(); } catch {}
+    }
+    if (typeof pair.standby.load === "function") {
+      try { pair.standby.load(); } catch {}
+    }
+  }
+
+  function swapToClip(clipName, loop, onEnded) {
+    const pair = activeAndStandby();
+    if (!pair.active || !mediaBase) return;
+    const url = mediaBase + clipName;
+    const prev = pair.active;
+    const target = pair.standby || pair.active;
+
+    if (endHandler && typeof prev.removeEventListener === "function") {
+      prev.removeEventListener("ended", endHandler);
+      endHandler = null;
+    }
+
+    // Same clip already active: just restart or keep looping
+    if (prev.getAttribute("src") === url && prev.src) {
+      prev.loop = !!loop;
+      if (!loop) {
+        try { prev.currentTime = 0; } catch {}
+        if (onEnded && typeof prev.addEventListener === "function") {
+          endHandler = onEnded;
+          prev.addEventListener("ended", endHandler);
+        }
+      }
+      safePlay(prev);
+      return;
+    }
+
+    target.loop = !!loop;
+    const alreadyLoaded = target.getAttribute("src") === url && (target.readyState || 0) >= 2;
+    if (!alreadyLoaded) {
+      target.src = url;
+      target.setAttribute("src", url);
+    } else {
+      try { target.currentTime = 0; } catch {}
+    }
+
+    const commitSwap = function () {
+      if (target !== prev) {
+        if (target.classList && typeof target.classList.add === "function") target.classList.add("cl-v-active");
+        if (prev.classList && typeof prev.classList.remove === "function") prev.classList.remove("cl-v-active");
+        if (typeof prev.pause === "function") {
+          try { prev.pause(); } catch {}
+        }
+      }
+      if (!loop && onEnded && typeof target.addEventListener === "function") {
+        endHandler = onEnded;
+        target.addEventListener("ended", endHandler);
+      }
+      safePlay(target);
+      if (loop) {
+        preloadStandby(INTERACT_CLIPS[interactIdx % INTERACT_CLIPS.length]);
+      } else {
+        preloadStandby(idleClipName());
+      }
+    };
+
+    if (alreadyLoaded || target === prev || typeof target.addEventListener !== "function") {
+      commitSwap();
+    } else {
+      const onReady = function () {
+        target.removeEventListener("canplay", onReady);
+        commitSwap();
+      };
+      target.addEventListener("canplay", onReady);
+      safePlay(target);
+    }
   }
 
   function applyMedia(force) {
-    const video = petVideo();
-    if (!video || !mediaBase) return;
-    const idle = mediaBase + idleClipName();
-    if (!force && video.getAttribute("src") === idle && video.src) return;
-    if (endHandler && typeof video.removeEventListener === "function") {
-      video.removeEventListener("ended", endHandler);
-      endHandler = null;
+    const pair = activeAndStandby();
+    if (!pair.active || !mediaBase) return;
+    const clip = idleClipName();
+    const url = mediaBase + clip;
+    if (!force && pair.active.getAttribute("src") === url && pair.active.src) {
+      preloadStandby(INTERACT_CLIPS[interactIdx % INTERACT_CLIPS.length]);
+      return;
     }
-    video.loop = true;
-    video.src = idle;
-    video.setAttribute("src", idle);
-    if (typeof video.play === "function") {
-      try {
-        const p = video.play();
-        if (p && typeof p.catch === "function") p.catch(function () {});
-      } catch {}
-    }
+    swapToClip(clip, true, null);
   }
 
   function playOneShot(clipName) {
-    const video = petVideo();
-    if (!video || !mediaBase) return;
-    const clip = mediaBase + clipName;
-    if (endHandler && typeof video.removeEventListener === "function") {
-      video.removeEventListener("ended", endHandler);
-    }
-    video.loop = false;
-    if (video.getAttribute("src") === clip) {
-      try { video.currentTime = 0; } catch {}
-    } else {
-      video.src = clip;
-      video.setAttribute("src", clip);
-    }
-    endHandler = function () {
-      video.removeEventListener("ended", endHandler);
+    swapToClip(clipName, false, function () {
+      const pair = activeAndStandby();
+      if (pair.active && endHandler && typeof pair.active.removeEventListener === "function") {
+        pair.active.removeEventListener("ended", endHandler);
+      }
       endHandler = null;
       applyMedia(true);
-    };
-    if (typeof video.addEventListener === "function") video.addEventListener("ended", endHandler);
-    if (typeof video.play === "function") {
-      try {
-        const p = video.play();
-        if (p && typeof p.catch === "function") p.catch(function () {});
-      } catch {}
-    }
+    });
+  }
+
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      const pair = activeAndStandby();
+      if (!pair.active) return;
+      if (document.hidden) {
+        if (typeof pair.active.pause === "function") { try { pair.active.pause(); } catch {} }
+      } else {
+        safePlay(pair.active);
+      }
+    });
   }
 
   function onPetClick(ev) {
