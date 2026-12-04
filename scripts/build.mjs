@@ -134,14 +134,6 @@ const previewHtml = `<!doctype html>
       <div class="bubble">Proceed</div>
       <div class="bubble">Cancel</div>
       <div class="bubble" data-user-message>用户原句：Save this File, do not translate me.</div>
-      <div class="usage-fixture" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden" aria-hidden="true">
-        Gemini Models
-        Five Hour Limit Remaining 72%
-        Weekly Limit Remaining 90%
-        Claude and GPT models
-        Five Hour Limit Remaining 41%
-        Weekly Limit Remaining 80%
-      </div>
     </div>
   </div>
   <div id="workbench.parts.statusbar" class="statusbar">
@@ -152,6 +144,15 @@ const previewHtml = `<!doctype html>
   <div class="hint">本地预览，不是实机 Antigravity</div>
   <script>
 __INJECT__
+  </script>
+  <script>
+    // 预览示例，只供排版，不是实机额度。视频走本地文件，不打进 inject.js。
+    if (window.clPetQuota) {
+      window.clPetQuota({ gemini: "示例 12%", claude: "示例 40%", gpt: "示例 8%" });
+    }
+    if (window.__cl_set_pet_media) {
+      window.__cl_set_pet_media({ idle: "../assets/video/idle.webm" });
+    }
   </script>
 </body>
 </html>

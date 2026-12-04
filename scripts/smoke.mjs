@@ -111,6 +111,20 @@ function makeNode(name, attrs = {}) {
       if (n === "id") this.id = v;
       if (n === "class") this.className = v;
     },
+    removeAttribute(n) {
+      delete this.attributes[n];
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    removeChild(child) {
+      this.childNodes = this.childNodes.filter((c) => c !== child);
+      this.children = this.children.filter((c) => c !== child);
+      if (child && child.parentElement === this) child.parentElement = null;
+      return child;
+    },
+    get firstChild() {
+      return this.childNodes[0] || null;
+    },
   };
   return node;
 }
@@ -225,23 +239,39 @@ if (userText.nodeValue !== "Save") fail("user message was translated");
 
 if (!bundle.includes("__cl_start_pet")) fail("missing pet runtime");
 if (!bundle.includes("window.__cl_pet_css")) fail("missing pet css payload");
-const pet = document.getElementById("cl-closure-pet");
+if (bundle.includes("data:video")) fail("videos must not be packed into inject.js");
+if (!bundle.includes("--cl-pet-w, 210px") || !bundle.includes("bottom: 8px")) fail("pet must be 210px bottom-right");
+const pet = document.getElementById("cl-pet");
 if (!pet) fail("pet was not mounted");
 if (pet.parentElement !== aux) fail("pet must mount on the chat panel, not elsewhere");
-if (editor.getElementById("cl-closure-pet")) fail("pet must not mount inside the editor");
+if (editor.getElementById("cl-pet")) fail("pet must not mount inside the editor");
 if (!pet.hasAttribute("data-cl-pet") || !pet.hasAttribute("data-ag-no-i18n")) fail("pet missing i18n skip attrs");
+const bubble = document.getElementById("cl-pet-bubble");
+if (!bubble) fail("quota bubble missing");
+if (!bubble.hasAttribute("hidden")) fail("empty bubble must stay hidden");
+if (document.getElementById("cl-pet-val-gemini") || document.getElementById("cl-pet-val-claude") || document.getElementById("cl-pet-val-gpt")) {
+  fail("unread quota rows must not be rendered");
+}
+
+windowObj.clPetQuota({ gemini: "72%", claude: "41%", gpt: "41%" });
+if (bubble.hasAttribute("hidden")) fail("bubble should show when quotas are present");
 const g0 = document.getElementById("cl-pet-val-gemini");
 const c0 = document.getElementById("cl-pet-val-claude");
 const p0 = document.getElementById("cl-pet-val-gpt");
-if (!g0 || !c0 || !p0) fail("pet quota rows missing");
-if (g0.textContent || c0.textContent || p0.textContent) fail("quota lines must start empty when unread");
-
-windowObj.__cl_set_quota({ gemini: "72%", claude: "41%", gpt: "41%" });
+if (!g0 || !c0 || !p0) fail("pet quota rows missing after set");
 if (g0.textContent !== "72%" || c0.textContent !== "41%" || p0.textContent !== "41%") {
   fail(`set_quota did not paint, got ${g0.textContent}/${c0.textContent}/${p0.textContent}`);
 }
 
-windowObj.__cl_set_quota({ gemini: "", claude: "", gpt: "" });
+windowObj.clPetQuota({ gemini: "72%", claude: "", gpt: "" });
+if (document.getElementById("cl-pet-val-claude") || document.getElementById("cl-pet-val-gpt")) {
+  fail("unread Claude/GPT rows must disappear");
+}
+if (document.getElementById("cl-pet-val-gemini").textContent !== "72%") fail("Gemini row should remain");
+
+windowObj.clPetQuota({ gemini: "", claude: "", gpt: "" });
+if (!document.getElementById("cl-pet-bubble").hasAttribute("hidden")) fail("bubble must hide when all rows are empty");
+
 body.innerText = [
   "Gemini Models",
   "Five Hour Limit Remaining 72%",
@@ -251,8 +281,11 @@ body.innerText = [
   "Weekly Limit Remaining 80%",
 ].join("\n");
 windowObj.__cl_refresh_pet();
-if (g0.textContent !== "72%" || c0.textContent !== "41%" || p0.textContent !== "41%") {
-  fail(`dom scrape missed quotas, got ${g0.textContent}/${c0.textContent}/${p0.textContent}`);
+const g1 = document.getElementById("cl-pet-val-gemini");
+const c1 = document.getElementById("cl-pet-val-claude");
+const p1 = document.getElementById("cl-pet-val-gpt");
+if (!g1 || !c1 || !p1 || g1.textContent !== "72%" || c1.textContent !== "41%" || p1.textContent !== "41%") {
+  fail(`dom scrape missed quotas, got ${g1 && g1.textContent}/${c1 && c1.textContent}/${p1 && p1.textContent}`);
 }
 
 const parsed = parseUsage(JSON.stringify({

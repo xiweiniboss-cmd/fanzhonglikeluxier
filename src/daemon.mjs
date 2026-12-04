@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { readOfficialQuota } from "./quota-cli.mjs";
+import { startAssetServer } from "./asset-server.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const bundlePath = path.join(root, "dist-bundle", "inject.js");
@@ -26,6 +27,7 @@ const SOURCE_GLOBS = [
   "src/pet.js",
   "src/pet.css",
   "src/quota-cli.mjs",
+  "src/asset-server.mjs",
   "src/tokens.css",
   "src/theme.css",
   "user/typography.css",
@@ -208,6 +210,21 @@ async function injectTarget(wsUrl, source) {
 const seen = new Set();
 const workbenches = new Map();
 let waitingLogged = false;
+let assetBase = "";
+
+async function pushPetMedia() {
+  if (!assetBase || !workbenches.size) return;
+  const expression = `window.__cl_set_pet_media && window.__cl_set_pet_media(${JSON.stringify({ base: assetBase })})`;
+  for (const [key, wsUrl] of workbenches) {
+    try {
+      await withCdp(wsUrl, async (call) => {
+        await call("Runtime.evaluate", { expression, returnByValue: false }, 8000);
+      });
+    } catch (err) {
+      console.warn(`pet media skip ${key}: ${err.message}`);
+    }
+  }
+}
 
 async function pushQuota() {
   const quota = await readOfficialQuota();
@@ -265,10 +282,15 @@ async function sweep(source) {
 }
 
 async function main() {
+  const assets = await startAssetServer(path.join(root, "assets", "video"));
+  if (assets) assetBase = assets.base;
   const source = ensureBundle();
   if (once) {
     const { seenPort, injected } = await sweep(source);
-    if (seenPort) await pushQuota();
+    if (seenPort) {
+      await pushPetMedia();
+      await pushQuota();
+    }
     if (!seenPort) {
       console.log("没有发现 Antigravity 调试端口（9222/9223）。注入挂了就当没皮肤：请用 --remote-debugging-port=9222 启动后再跑 npm start。");
       process.exit(2);
@@ -287,7 +309,10 @@ async function main() {
     }
     if (seenPort) waitingLogged = false;
     if (injected) console.log(`this sweep injected ${injected} target(s)`);
-    if (seenPort) await pushQuota();
+    if (seenPort) {
+      await pushPetMedia();
+      await pushQuota();
+    }
     await new Promise((r) => setTimeout(r, pollMs));
   }
 }

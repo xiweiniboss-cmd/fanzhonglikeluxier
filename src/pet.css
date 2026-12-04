@@ -1,59 +1,65 @@
-/* 对话区桌宠：只显示额度，不挡编辑器和输入。 */
-#cl-closure-pet {
+/* 维什戴尔：对话区桌宠布局。默认 0.7 倍，约 210×177，右下角。
+   不越出面板、不进编辑器。人物视频由本地守护进程提供，不要把 webm 打进 inject.js。 */
+
+#cl-pet {
   position: absolute;
-  top: 8px;
   right: 8px;
-  z-index: 20;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  bottom: 8px;
+  z-index: 6;
+  width: var(--cl-pet-w, 210px);
+  height: var(--cl-pet-h, 177px);
+  max-width: 36%;
+  pointer-events: auto;
+  user-select: none;
+}
+
+#cl-pet video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
   pointer-events: none;
-  font-family: var(--cl-font, "CLSR Pixel", sans-serif);
+}
+
+#cl-pet-bubble {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  box-sizing: border-box;
+  max-width: min(220px, 70vw);
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, #7e0ee4 45%, transparent);
+  border-radius: 6px;
+  background: rgba(16, 18, 40, 0.94);
+  box-shadow: 0 0 12px rgba(126, 14, 228, 0.25);
+  color: #ece7f7;
+  font-family: var(--cl-font, "CLSR Pixel", "DengXian", "等线", "Microsoft YaHei UI", "PingFang SC", sans-serif);
   font-size: 12px;
+  font-weight: 400;
   line-height: 16px;
   letter-spacing: 0;
-  color: var(--cl-text, #ece7f7);
 }
 
-#cl-closure-pet .cl-pet-figure {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border: 1px solid color-mix(in srgb, var(--cl-cyan, #35e0d0) 55%, transparent);
-  box-shadow: inset 0 0 8px var(--cl-glow, rgba(126, 14, 228, 0.35));
-  background:
-    linear-gradient(180deg, #c84cff 0 10px, #1a1230 10px 28px),
-    var(--cl-px-outer, #06070f);
-  position: relative;
-}
-#cl-closure-pet .cl-pet-figure::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 12px;
-  width: 16px;
-  height: 6px;
-  background: var(--cl-cyan, #35e0d0);
-  opacity: 0.85;
+#cl-pet-bubble[hidden] {
+  display: none;
 }
 
-#cl-closure-pet .cl-pet-bubble {
-  min-width: 108px;
-  padding: 6px 8px;
-  background: var(--cl-card, rgba(16, 18, 40, 0.94));
-  border: 1px solid color-mix(in srgb, var(--cl-violet, #7e0ee4) 45%, transparent);
-  box-shadow: inset 0 0 10px var(--cl-glow, rgba(126, 14, 228, 0.28));
-}
-
-#cl-closure-pet .cl-pet-row {
+#cl-pet-bubble .cl-pet-row {
   display: flex;
+  gap: 8px;
   justify-content: space-between;
-  gap: 12px;
   white-space: nowrap;
 }
-#cl-closure-pet .cl-pet-val {
-  color: var(--cl-cyan, #35e0d0);
-  min-height: 16px;
-  min-width: 2ch;
-  font-family: var(--cl-font-display, var(--cl-font, "CLSR Pixel", sans-serif));
+
+#cl-pet-bubble .cl-pet-row + .cl-pet-row {
+  margin-top: 2px;
+}
+
+#cl-pet-bubble .cl-pet-name {
+  color: #a99cc0;
+}
+
+#cl-pet-bubble .cl-pet-val {
+  color: #35e0d0;
 }

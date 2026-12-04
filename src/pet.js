@@ -1,9 +1,17 @@
-/* 对话区桌宠：只显示 Gemini / Claude / GPT 额度。读不到就空着，不写假数字。 */
+/* 对话区桌宠：只显示 Gemini / Claude / GPT 额度。
+   读不到的那条不渲染；三条都空则隐藏气泡。不写假数字。
+   人物动作由本地守护进程提供视频地址，不把 webm 打进注入包。 */
 window.__cl_start_pet = function () {
   if (window.__cl_pet_started) return;
   window.__cl_pet_started = true;
 
+  const LABELS = [
+    ["gemini", "Gemini"],
+    ["claude", "Claude"],
+    ["gpt", "GPT"],
+  ];
   const state = { gemini: "", claude: "", gpt: "" };
+  let mediaBase = "";
 
   function addStyle() {
     if (document.getElementById("cl-closure-pet-style")) return;
@@ -20,7 +28,10 @@ window.__cl_start_pet = function () {
         const v = attrs[k];
         if (k === "className") node.className = v;
         else if (k === "text") node.textContent = v;
-        else node.setAttribute(k, v);
+        else if (k === "id") {
+          node.id = v;
+          node.setAttribute("id", v);
+        } else node.setAttribute(k, v);
       }
     }
     (children || []).forEach((c) => node.appendChild(c));
@@ -29,19 +40,28 @@ window.__cl_start_pet = function () {
 
   function ensurePet(root) {
     if (!root) return null;
-    let pet = document.getElementById("cl-closure-pet");
+    let pet = document.getElementById("cl-pet");
     if (pet) return pet;
-    const figure = el("div", { className: "cl-pet-figure", "aria-hidden": "true" });
-    const bubble = el("div", { className: "cl-pet-bubble" }, [
-      row("gemini", "Gemini"),
-      row("claude", "Claude"),
-      row("gpt", "GPT"),
-    ]);
-    pet = el("div", { id: "cl-closure-pet", "data-cl-pet": "", "data-ag-no-i18n": "", "aria-label": "Model quota" }, [
-      figure,
-      bubble,
-    ]);
-    pet.id = "cl-closure-pet";
+    const bubble = el("div", { id: "cl-pet-bubble" });
+    bubble.id = "cl-pet-bubble";
+    bubble.setAttribute("hidden", "");
+    const video = el("video", {
+      autoplay: "",
+      loop: "",
+      muted: "",
+      playsinline: "",
+    });
+    video.muted = true;
+    video.autoplay = true;
+    video.loop = true;
+    video.setAttribute("playsinline", "");
+    pet = el(
+      "div",
+      { id: "cl-pet", "data-cl-pet": "", "data-ag-no-i18n": "", "aria-label": "Model quota" },
+      [bubble, video],
+    );
+    pet.id = "cl-pet";
+    if (typeof pet.addEventListener === "function") pet.addEventListener("click", onPetClick);
     if (typeof getComputedStyle === "function") {
       try {
         const pos = getComputedStyle(root).position;
@@ -51,22 +71,84 @@ window.__cl_start_pet = function () {
       root.style.position = "relative";
     }
     root.appendChild(pet);
+    applyMedia();
     return pet;
   }
 
-  function row(key, label) {
-    const name = el("span", { text: label });
-    const val = el("span", { className: "cl-pet-val", id: "cl-pet-val-" + key });
-    val.id = "cl-pet-val-" + key;
-    return el("div", { className: "cl-pet-row", "data-cl-quota": key }, [name, val]);
+  function petVideo() {
+    const pet = document.getElementById("cl-pet");
+    if (!pet) return null;
+    if (typeof pet.querySelector === "function") {
+      const v = pet.querySelector("video");
+      if (v) return v;
+    }
+    const kids = pet.children || [];
+    for (let i = 0; i < kids.length; i++) {
+      const name = kids[i].tagName || kids[i].nodeName || "";
+      if (String(name).toLowerCase() === "video") return kids[i];
+    }
+    return null;
   }
 
-  function paint() {
-    const pet = document.getElementById("cl-closure-pet");
-    if (!pet) return;
-    for (const key of ["gemini", "claude", "gpt"]) {
-      const val = document.getElementById("cl-pet-val-" + key);
-      if (val) val.textContent = state[key] || "";
+  function applyMedia() {
+    const video = petVideo();
+    if (!video || !mediaBase) return;
+    const idle = mediaBase + "idle.webm";
+    if (video.getAttribute("src") === idle && video.src) return;
+    video.loop = true;
+    video.src = idle;
+    video.setAttribute("src", idle);
+    if (typeof video.play === "function") {
+      try {
+        const p = video.play();
+        if (p && typeof p.catch === "function") p.catch(function () {});
+      } catch {}
+    }
+  }
+
+  function onPetClick(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    const video = petVideo();
+    if (!video || !mediaBase) return;
+    const clip = mediaBase + "interact_1.webm";
+    video.loop = false;
+    video.src = clip;
+    video.setAttribute("src", clip);
+    const back = function () {
+      video.removeEventListener("ended", back);
+      applyMedia();
+    };
+    video.addEventListener("ended", back);
+    if (typeof video.play === "function") {
+      try {
+        const p = video.play();
+        if (p && typeof p.catch === "function") p.catch(function () {});
+      } catch {}
+    }
+  }
+
+  function renderBubble() {
+    const bubble = document.getElementById("cl-pet-bubble");
+    if (!bubble) return;
+    while (bubble.firstChild) bubble.removeChild(bubble.firstChild);
+    let has = false;
+    for (let i = 0; i < LABELS.length; i++) {
+      const key = LABELS[i][0];
+      const label = LABELS[i][1];
+      const val = typeof state[key] === "string" ? state[key].trim() : "";
+      if (!val) continue;
+      has = true;
+      const row = el("div", { className: "cl-pet-row", "data-cl-quota": key }, [
+        el("span", { className: "cl-pet-name", text: label }),
+        el("span", { className: "cl-pet-val", text: val, id: "cl-pet-val-" + key }),
+      ]);
+      bubble.appendChild(row);
+    }
+    if (has) {
+      if (typeof bubble.removeAttribute === "function") bubble.removeAttribute("hidden");
+      else if (bubble.attributes) delete bubble.attributes.hidden;
+    } else {
+      bubble.setAttribute("hidden", "");
     }
   }
 
@@ -75,7 +157,7 @@ window.__cl_start_pet = function () {
     for (const key of ["gemini", "claude", "gpt"]) {
       if (typeof next[key] === "string") state[key] = next[key];
     }
-    paint();
+    renderBubble();
   }
 
   function formatFraction(n) {
@@ -126,11 +208,9 @@ window.__cl_start_pet = function () {
     if (!raw) return null;
     const hay = raw.replace(/\u00a0/g, " ");
     const low = hay.toLowerCase();
-
     const geminiAt = findLabelIndex(low, ["gemini models", "gemini 模型"]);
     const sharedAt = findLabelIndex(low, ["claude and gpt models", "claude 与 gpt 模型"]);
     const out = { gemini: "", claude: "", gpt: "" };
-
     if (geminiAt !== null) {
       const next = sharedAt !== null && sharedAt > geminiAt ? sharedAt : -1;
       out.gemini = remainingInSlice(sliceAfter(hay, geminiAt, next));
@@ -154,17 +234,31 @@ window.__cl_start_pet = function () {
       document.getElementById("workbench.parts.auxiliarybar") ||
       document.querySelector(".monaco-workbench .part.auxiliarybar");
     if (!ensurePet(root)) return false;
-    paint();
+    renderBubble();
+    applyMedia();
     return true;
   }
 
-  window.__cl_set_quota = function (next) {
+  function setQuota(next) {
     applyQuota(next);
+  }
+
+  window.clPetQuota = setQuota;
+  window.__cl_set_quota = setQuota;
+  window.__cl_set_pet_media = function (info) {
+    if (!info) return;
+    let base = typeof info === "string" ? info : info.base || "";
+    if (!base && info.idle) base = String(info.idle).replace(/idle\.webm$/i, "");
+    base = String(base || "");
+    if (!base) return;
+    if (base.slice(-1) !== "/") base += "/";
+    mediaBase = base;
+    applyMedia();
   };
   window.__cl_refresh_pet = tick;
 
   function tick() {
-    if (!document.getElementById("cl-closure-pet")) mount();
+    if (!document.getElementById("cl-pet")) mount();
     const scraped = scrapeDom();
     if (scraped) applyQuota(scraped);
   }
@@ -174,7 +268,7 @@ window.__cl_start_pet = function () {
     else document.addEventListener("DOMContentLoaded", tick, { once: true });
     if (typeof MutationObserver === "function") {
       const mo = new MutationObserver(() => {
-        if (!document.getElementById("cl-closure-pet")) mount();
+        if (!document.getElementById("cl-pet")) mount();
       });
       mo.observe(document.documentElement, { childList: true, subtree: true });
     }
