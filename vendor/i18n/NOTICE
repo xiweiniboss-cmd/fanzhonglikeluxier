@@ -1,0 +1,13 @@
+界面汉化词条来源（均以 MIT 许可使用，未改安装包、未使用 asar 替换）：
+
+- Anarcadia/chuanban-antigravity-theme-patch
+  https://github.com/Anarcadia/chuanban-antigravity-theme-patch
+  文件：core/i18n.json、src/i18n/base-zh-CN.json
+  许可证副本：LICENSE-chuanban
+
+- antigravity-cn-community/Antigravity-Chinese-Localization
+  https://github.com/antigravity-cn-community/Antigravity-Chinese-Localization
+  仅作社区汉化参考；本项目不采用其 app.asar 替换方案。
+  许可证副本：LICENSE-antigravity-cn-community
+
+使用时须保留上述版权声明与许可文本。

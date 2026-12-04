@@ -1,0 +1,45 @@
+/* 可乐站可露希尔 CRT 配色令牌。来源：https://deepseekchatkele.pages.dev/closure-on-cola.css */
+:root {
+  --cl-violet: #7e0ee4;
+  --cl-cyan: #35e0d0;
+  --cl-pink: #ff3ea5;
+  --cl-bg: #0a0b16;
+  --cl-card: rgba(16, 18, 40, 0.94);
+  --cl-text: #ece7f7;
+  --cl-muted: #a99cc0;
+  --cl-px-line: rgba(136, 112, 176, 0.45);
+  --cl-px-outer: #06070f;
+  --cl-scan: rgba(53, 224, 208, 0.06);
+  --cl-glow: rgba(126, 14, 228, 0.35);
+}
+
+/* 映射到 VS Code / Antigravity 语义色，不在这里加扫线和光晕 */
+:root {
+  --vscode-foreground: var(--cl-text);
+  --vscode-descriptionForeground: var(--cl-muted);
+  --vscode-sideBar-background: var(--cl-bg);
+  --vscode-sideBar-foreground: var(--cl-text);
+  --vscode-sideBar-border: color-mix(in srgb, var(--cl-violet) 45%, transparent);
+  --vscode-titleBar-activeBackground: var(--cl-px-outer);
+  --vscode-titleBar-activeForeground: var(--cl-text);
+  --vscode-titleBar-border: color-mix(in srgb, var(--cl-cyan) 35%, transparent);
+  --vscode-activityBar-background: var(--cl-px-outer);
+  --vscode-activityBar-foreground: var(--cl-cyan);
+  --vscode-activityBar-inactiveForeground: var(--cl-muted);
+  --vscode-statusBar-background: var(--cl-px-outer);
+  --vscode-statusBar-foreground: var(--cl-text);
+  --vscode-statusBar-border: color-mix(in srgb, var(--cl-violet) 40%, transparent);
+  --vscode-panel-background: var(--cl-bg);
+  --vscode-panel-border: color-mix(in srgb, var(--cl-violet) 40%, transparent);
+  /* 编辑区只动边和字体，不换编辑器背景和前景 */
+  --vscode-editorWidget-background: var(--cl-card);
+  --vscode-input-background: color-mix(in srgb, var(--cl-card) 88%, #000);
+  --vscode-input-foreground: var(--cl-text);
+  --vscode-input-border: color-mix(in srgb, var(--cl-cyan) 30%, transparent);
+  --vscode-button-background: color-mix(in srgb, var(--cl-violet) 80%, #000);
+  --vscode-button-foreground: #fff;
+  --vscode-button-hoverBackground: var(--cl-violet);
+  --vscode-focusBorder: var(--cl-cyan);
+  --vscode-list-activeSelectionBackground: color-mix(in srgb, var(--cl-violet) 28%, transparent);
+  --vscode-list-hoverBackground: color-mix(in srgb, var(--cl-violet) 16%, transparent);
+}

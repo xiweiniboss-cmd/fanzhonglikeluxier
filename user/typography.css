@@ -1,0 +1,94 @@
+/* 维什戴尔：中文排版。皮肤之后加载。
+   正文字体沿用可乐站同一套 Fusion Pixel 12px zh_hans（OFL，TakWolf）。
+   已核：proportional / monospaced 各 31345 cmap、17573 个汉字，界面常用字和中文标点都在。
+   Orbitron Black 只有拉丁 183 字，禁止用在汉化后的标题上。
+   字体路径 fonts/*.woff2 由 build 改成 data URI 打进注入通道，并附 LICENSE-FONT。
+   字号只踩 12px 或 24px，避免 12.5 / 13 把像素字栅格踩糊。
+   选择器和扫线一样，只打在部件根 / [data-chat-panel] 上，不用 [class*="chat"] 这类包含匹配。
+   编辑器、终端：不改字族、字号、行高。不要在这里加扫线或光晕。 */
+
+@font-face {
+  font-family: "CLSR Pixel";
+  src: url("fonts/proportional.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "CLSR Pixel Mono";
+  src: url("fonts/monospaced.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "CLSR Display";
+  src: url("fonts/orbitron-900.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --cl-font: "CLSR Pixel", "DengXian", "等线", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+  --cl-font-mono: "CLSR Pixel Mono", Consolas, ui-monospace, monospace;
+  --cl-font-display: "CLSR Display", var(--cl-font);
+  --cl-fs-ui: 12px;
+  --cl-lh-chrome: 16px;
+  --cl-lh-chat: 20px;
+  --cl-ls-cjk: 0;
+  --cl-ls-latin: 0.06em;
+}
+
+/* 侧栏、活动栏、顶栏、状态栏：12 / 16，中文字距为 0。只打部件根。 */
+#workbench\.parts\.sidebar,
+#workbench\.parts\.activitybar,
+#workbench\.parts\.titlebar,
+#workbench\.parts\.auxiliarybar,
+#workbench\.parts\.statusbar,
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.auxiliarybar,
+.monaco-workbench .part.statusbar {
+  font-family: var(--cl-font);
+  font-size: var(--cl-fs-ui);
+  font-weight: 400;
+  line-height: var(--cl-lh-chrome);
+  letter-spacing: var(--cl-ls-cjk);
+}
+
+/* 对话区：12 / 20。只打注入或预览打上的面板根，子节点靠继承。 */
+[data-chat-panel] {
+  font-family: var(--cl-font);
+  font-size: var(--cl-fs-ui);
+  font-weight: 400;
+  line-height: var(--cl-lh-chat);
+  letter-spacing: var(--cl-ls-cjk);
+}
+
+/* 仅拉丁字标。不要套到汉化后的顶栏标题上。 */
+.cl-latin-wordmark {
+  font-family: var(--cl-font-display);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+/* 对话里的代码块、以及编辑器 / 终端：打断继承，字族字号行高还原 */
+[data-chat-panel] pre,
+[data-chat-panel] code,
+[data-chat-panel] kbd,
+[data-chat-panel] samp,
+[data-chat-panel] .monaco-editor,
+[data-chat-panel] .monaco-editor textarea,
+.monaco-editor,
+.monaco-editor textarea,
+.monaco-editor .view-lines,
+.terminal,
+.xterm,
+.xterm-viewport {
+  font-family: revert;
+  font-size: revert;
+  line-height: revert;
+  letter-spacing: revert;
+}

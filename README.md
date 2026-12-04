@@ -1,0 +1,23 @@
+# fanzhonglikeluxier
+
+把可乐站的可露希尔 CRT 皮肤，改一版做到 Google Antigravity 上。界面汉化走同一条 CDP 通道。不修改 `app.asar`，注入不到就当没皮肤。
+
+需要 Node.js 22 或更高版本。
+
+## 在自己电脑上试
+
+1. 用调试端口启动 Antigravity，例如加上 `--remote-debugging-port=9222`。
+2. 在本仓库目录执行 `npm start`（先构建，再盯着 9222 / 9223 / 9224）。只扫一轮可用 `npm run once`，没有端口时退出码 2。
+3. 找不到调试端口时不会去改安装包，注入挂了就当没皮肤。
+
+本地预览（不是实机）：用浏览器打开 `preview/workbench.html`，可看侧栏、顶栏、对话区的扫线和字。实机效果以你电脑上的 Antigravity 为准。
+
+## 已锁定的方案
+
+- 一条 CDP 通道：先改 DOM、叠皮肤，再跑汉化；纯 CSS 先后无所谓。只向 workbench 主界面打完整注入包（类型可以是 page 或 webview，须通过工作台探测）。DevTools、扩展页、worker、iframe 不打。
+- 词库用社区现成词条（见 `vendor/i18n/`），跑在我们自己的注入里，不并别人的补丁脚本。
+- 只翻界面文案。代码、终端、用户输入和用户消息不动；对不上就留原文，不让整页挂掉。
+- 扫线和强发光只放侧栏、顶栏、对话区的面板根。编辑区只动边和字体。配色用可乐站的紫 `#7e0ee4` 和青 `#35e0d0`。
+- 三枚 OFL 字体在 `fonts/`（与可乐站线上同一份），构建时写成 data URI 打进 `inject.js`。
+- 中文的字号和行高在 `user/typography.css`。
+- 桌宠尚未加入。皮肤核过后再放对话区，只显示 Gemini、Claude、GPT 三条额度；读不到的那条空着，不写假数字，也不挡代码。

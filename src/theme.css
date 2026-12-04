@@ -1,0 +1,52 @@
+/* 可露希尔 CRT 皮肤：扫线和强发光只放侧栏、顶栏、对话区的面板根。编辑区只动边和字体。 */
+
+/* 只打在 workbench 部件根或对话面板根上，避免 [class*="chat"] 这种包含匹配让子节点叠多层扫线 */
+#workbench\\.parts\\.sidebar::after,
+#workbench\\.parts\\.activitybar::after,
+#workbench\\.parts\\.titlebar::after,
+#workbench\\.parts\\.auxiliarybar::after,
+.monaco-workbench .part.sidebar::after,
+.monaco-workbench .part.activitybar::after,
+.monaco-workbench .part.titlebar::after,
+.monaco-workbench .part.auxiliarybar::after,
+[data-chat-panel]::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 2px,
+    var(--cl-scan) 2px 3px
+  );
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+
+#workbench\\.parts\\.sidebar,
+#workbench\\.parts\\.activitybar,
+#workbench\\.parts\\.titlebar,
+#workbench\\.parts\\.auxiliarybar,
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.auxiliarybar,
+[data-chat-panel] {
+  position: relative;
+  box-shadow: inset 0 0 24px var(--cl-glow);
+}
+
+/* 编辑区：只留一点边，不加扫线、不加强发光、不改背景 */
+.monaco-editor,
+.monaco-editor .margin,
+.terminal,
+.xterm {
+  box-shadow: none !important;
+}
+.monaco-editor {
+  border: 1px solid color-mix(in srgb, var(--cl-violet) 28%, transparent);
+  /* 字和行高由 user/typography.css 接管，维什戴尔负责 */
+}
+
+/* 注入失败时应可整体卸掉，不依赖某一版精确 DOM 结构；失败即忽略 */
