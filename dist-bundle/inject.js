@@ -121,6 +121,14 @@ window.__cl_start_pet = function () {
     "额度的事……再想想办法吧，博士。",
     "别太担心，博士。现在的额度我还能再坚持一段时间。",
   ];
+  const DIALOGUES_THINK = [
+    "让我想想……",
+    "别急，我还在算呢。",
+    "这个方案还可以再优化一下。",
+    "一直盯着屏幕头都晕了……巧克力巧克力……",
+    "啊啊……速战速决吧！",
+    "今天的工作量有点大啊博士……",
+  ];
 
   const state = { gemini: "", claude: "", gpt: "", details: null };
   let mediaBase = "";
@@ -129,6 +137,8 @@ window.__cl_start_pet = function () {
   let endHandler = null;
   let warnedLow = false;
   let quotaOpen = false;
+  let isThinking = false;
+  let thinkCheckTimer = null;
   let prefs = { sound: true, pinQuota: false, scale: 0.7, right: null, bottom: null };
 
   function loadJson(key) {
@@ -222,7 +232,40 @@ window.__cl_start_pet = function () {
   }
 
   function idleClipName() {
+    if (isThinking) return "think_idle.webm";
     return isLowQuota() ? "sad_idle.webm" : "idle.webm";
+  }
+
+  function detectAgentThinking() {
+    try {
+      if (typeof document.querySelector !== "function") return false;
+      if (document.querySelector('[data-testid="input-cancel-button"]')) return true;
+      if (document.querySelector('button[aria-label*="取消生成"]')) return true;
+      if (document.querySelector('button[aria-label*="Stop generating"]')) return true;
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  function syncThinkingState() {
+    const next = detectAgentThinking();
+    if (next === isThinking) return;
+    isThinking = next;
+    if (!mediaBase) return;
+    if (isThinking) {
+      playOneShot("think_begin.webm");
+    } else {
+      playOneShot("think_exit.webm");
+    }
+  }
+
+  function scheduleThinkingCheck() {
+    if (thinkCheckTimer) return;
+    thinkCheckTimer = setTimeout(function () {
+      thinkCheckTimer = null;
+      syncThinkingState();
+    }, 150);
   }
 
   function pad2(n) {
@@ -666,7 +709,7 @@ window.__cl_start_pet = function () {
       quotaOpen = !quotaOpen;
       renderBubble();
     }
-    const pool = isLowQuota() ? DIALOGUES_LOW : DIALOGUES_CLICK;
+    const pool = isThinking ? DIALOGUES_THINK : (isLowQuota() ? DIALOGUES_LOW : DIALOGUES_CLICK);
     const line = pool[Math.floor(Math.random() * pool.length)];
     showTalk(line, 5000);
   }
@@ -895,6 +938,7 @@ window.__cl_start_pet = function () {
 
   function tick() {
     if (!document.getElementById("cl-pet")) mount();
+    syncThinkingState();
     const scraped = scrapeDom();
     if (scraped) applyQuota(scraped, true);
   }
@@ -905,6 +949,7 @@ window.__cl_start_pet = function () {
     if (typeof MutationObserver === "function") {
       const mo = new MutationObserver(() => {
         if (!document.getElementById("cl-pet")) mount();
+        scheduleThinkingCheck();
       });
       mo.observe(document.documentElement, { childList: true, subtree: true });
     }
