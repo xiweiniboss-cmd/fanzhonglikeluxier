@@ -489,7 +489,8 @@ window.__cl_start_pet = function () {
 
   function makeBucketRow(label, val, valId, resetIso) {
     const n = parsePctNum(val);
-    const rowCls = Number.isFinite(n) && n <= 20 ? "cl-pet-row cl-low" : "cl-pet-row";
+    const low = Number.isFinite(n) && n <= 20;
+    const rowCls = low ? "cl-pet-row cl-low" : "cl-pet-row";
     const valAttrs = { className: "cl-pet-val", text: val };
     if (valId) valAttrs.id = valId;
     const nodes = [
@@ -498,6 +499,12 @@ window.__cl_start_pet = function () {
         el("span", valAttrs),
       ]),
     ];
+    if (Number.isFinite(n)) {
+      const pct = Math.max(0, Math.min(100, n));
+      const fill = el("div", { className: "cl-pet-bar-fill" });
+      if (fill.style) fill.style.width = pct + "%";
+      nodes.push(el("div", { className: low ? "cl-pet-bar cl-low" : "cl-pet-bar" }, [fill]));
+    }
     if (resetIso !== undefined) {
       nodes.push(el("div", { className: "cl-pet-reset", text: formatResetTime(resetIso) }));
     }
