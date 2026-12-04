@@ -227,9 +227,22 @@ window.__cl_start_pet = function () {
     }
   }
 
+  function syncTalkSide(pet) {
+    if (!pet || !pet.classList || typeof pet.getBoundingClientRect !== "function") return;
+    try {
+      const r = pet.getBoundingClientRect();
+      const vw = typeof window !== "undefined" ? window.innerWidth || 1200 : 1200;
+      const onLeftSide = r.left < vw * 0.4;
+      if (onLeftSide && typeof pet.classList.add === "function") pet.classList.add("cl-talk-right");
+      else if (!onLeftSide && typeof pet.classList.remove === "function") pet.classList.remove("cl-talk-right");
+    } catch {}
+  }
+
   function showTalk(text, durationMs) {
+    const pet = document.getElementById("cl-pet");
     const talk = document.getElementById("cl-pet-talk");
     if (!talk || !text) return;
+    syncTalkSide(pet);
     talk.textContent = text;
     if (typeof talk.removeAttribute === "function") talk.removeAttribute("hidden");
     else if (talk.attributes) delete talk.attributes.hidden;
