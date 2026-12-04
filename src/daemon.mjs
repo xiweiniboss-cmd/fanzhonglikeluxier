@@ -28,6 +28,8 @@ const SOURCE_GLOBS = [
   "src/pet.css",
   "src/quota-cli.mjs",
   "src/asset-server.mjs",
+  "src/wallpaper.css",
+  "src/wallpaper.js",
   "src/tokens.css",
   "src/theme.css",
   "user/typography.css",
@@ -211,6 +213,21 @@ const seen = new Set();
 const workbenches = new Map();
 let waitingLogged = false;
 let assetBase = "";
+let wallpaperUrl = "";
+
+async function pushWorkbenchBg() {
+  if (!wallpaperUrl || !workbenches.size) return;
+  const expression = `window.__cl_set_workbench_bg && window.__cl_set_workbench_bg(${JSON.stringify(wallpaperUrl)})`;
+  for (const [key, wsUrl] of workbenches) {
+    try {
+      await withCdp(wsUrl, async (call) => {
+        await call("Runtime.evaluate", { expression, returnByValue: false }, 8000);
+      });
+    } catch (err) {
+      console.warn(`wallpaper push skip ${key}: ${err.message}`);
+    }
+  }
+}
 
 async function pushPetMedia() {
   if (!assetBase || !workbenches.size) return;
@@ -282,12 +299,16 @@ async function sweep(source) {
 }
 
 async function main() {
-  const assets = await startAssetServer(path.join(root, "assets", "video"));
-  if (assets) assetBase = assets.base;
+  const assets = await startAssetServer(path.join(root, "assets"));
+  if (assets) {
+    assetBase = assets.base || "";
+    wallpaperUrl = assets.wallpaper || "";
+  }
   const source = ensureBundle();
   if (once) {
     const { seenPort, injected } = await sweep(source);
     if (seenPort) {
+      await pushWorkbenchBg();
       await pushPetMedia();
       await pushQuota();
     }
@@ -310,6 +331,7 @@ async function main() {
     if (seenPort) waitingLogged = false;
     if (injected) console.log(`this sweep injected ${injected} target(s)`);
     if (seenPort) {
+      await pushWorkbenchBg();
       await pushPetMedia();
       await pushQuota();
     }

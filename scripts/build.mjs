@@ -57,6 +57,8 @@ const payload = {
   i18n: read("src/i18n-runtime.js"),
   petCss: read("src/pet.css"),
   pet: read("src/pet.js"),
+  wallpaperCss: read("src/wallpaper.css"),
+  wallpaper: read("src/wallpaper.js"),
   boot: read("src/boot.js"),
 };
 
@@ -66,8 +68,10 @@ window.__cl_theme_css = ${JSON.stringify(payload.theme)};
 window.__cl_typography_css = ${JSON.stringify(payload.typography)};
 window.__cl_i18n_dict = ${JSON.stringify(payload.dict)};
 window.__cl_pet_css = ${JSON.stringify(payload.petCss)};
+window.__cl_wallpaper_css = ${JSON.stringify(payload.wallpaperCss)};
 ${payload.i18n}
 ${payload.pet}
+${payload.wallpaper}
 ${payload.boot}
 `;
 
@@ -152,6 +156,9 @@ __INJECT__
     }
     if (window.__cl_set_pet_media) {
       window.__cl_set_pet_media({ idle: "../assets/video/idle.webm" });
+    }
+    if (window.__cl_set_workbench_bg) {
+      window.__cl_set_workbench_bg("../assets/bg/workbench.jpg");
     }
   </script>
 </body>

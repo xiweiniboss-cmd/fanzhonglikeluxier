@@ -1,0 +1,45 @@
+/* 工作台背景图由本地守护进程提供，不要把原图打进 inject.js。
+   压淡显示，不挡代码，也不改编辑区前景/背景 token。 */
+html.cl-workbench-bg {
+  --cl-workbench-bg-opacity: 0.2;
+  background-color: var(--cl-bg, #0a0b16);
+}
+html.cl-workbench-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--cl-workbench-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--cl-workbench-bg-opacity, 0.2);
+}
+html.cl-workbench-bg body,
+html.cl-workbench-bg .monaco-workbench {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+}
+/* 面板略透，让淡背景透出来；编辑区再压一层，保证代码可读。不改 --vscode-editor-* token。 */
+html.cl-workbench-bg .monaco-workbench .part.sidebar,
+html.cl-workbench-bg .monaco-workbench .part.activitybar,
+html.cl-workbench-bg .monaco-workbench .part.titlebar,
+html.cl-workbench-bg .monaco-workbench .part.auxiliarybar,
+html.cl-workbench-bg .monaco-workbench .part.statusbar,
+html.cl-workbench-bg .monaco-workbench .part.panel,
+html.cl-workbench-bg .monaco-workbench .part.editor,
+html.cl-workbench-bg #workbench\.parts\.sidebar,
+html.cl-workbench-bg #workbench\.parts\.activitybar,
+html.cl-workbench-bg #workbench\.parts\.titlebar,
+html.cl-workbench-bg #workbench\.parts\.auxiliarybar,
+html.cl-workbench-bg #workbench\.parts\.statusbar,
+html.cl-workbench-bg #workbench\.parts\.editor {
+  background-color: color-mix(in srgb, var(--cl-bg, #0a0b16) 82%, transparent);
+}
+html.cl-workbench-bg .monaco-editor,
+html.cl-workbench-bg .monaco-editor .monaco-editor-background,
+html.cl-workbench-bg .monaco-editor .margin {
+  background-color: color-mix(in srgb, var(--cl-bg, #0a0b16) 90%, transparent);
+}

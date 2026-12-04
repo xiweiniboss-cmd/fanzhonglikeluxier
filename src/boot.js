@@ -15,6 +15,7 @@
     if (window.__cl_tokens_css) addStyle("cl-closure-tokens", window.__cl_tokens_css);
     if (window.__cl_theme_css) addStyle("cl-closure-theme", window.__cl_theme_css);
     if (window.__cl_typography_css) addStyle("cl-closure-typography", window.__cl_typography_css);
+    if (window.__cl_wallpaper_css) addStyle("cl-closure-wallpaper", window.__cl_wallpaper_css);
     document.documentElement.classList.add("cl-closure-skin");
   } catch (err) {
     console.warn("[closure-skin] theme inject skipped:", err && err.message);

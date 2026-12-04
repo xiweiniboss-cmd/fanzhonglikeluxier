@@ -1,33 +1,50 @@
 /**
- * 本机回环静态服务，只给桌宠 webm 用。不绑定外网，不做目录列出。
- * 视频不打进 inject.js。
+ * 本机回环静态服务：桌宠 webm 和工作台背景图。
+ * 不绑定外网，不做目录列出，不把文件打进 inject.js。
  */
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-const ALLOWED = new Set([
-  "idle.webm",
-  "interact_1.webm",
-  "interact_2.webm",
-  "talk.webm",
-  "think_idle.webm",
-  "think_begin.webm",
-  "think_exit.webm",
-  "sad_idle.webm",
-  "sad_begin.webm",
-  "sad_exit.webm",
-  "happy.webm",
-  "celebrate.webm",
-]);
+const FILES = {
+  "idle.webm": { dir: "video", type: "video/webm" },
+  "interact_1.webm": { dir: "video", type: "video/webm" },
+  "interact_2.webm": { dir: "video", type: "video/webm" },
+  "talk.webm": { dir: "video", type: "video/webm" },
+  "think_idle.webm": { dir: "video", type: "video/webm" },
+  "think_begin.webm": { dir: "video", type: "video/webm" },
+  "think_exit.webm": { dir: "video", type: "video/webm" },
+  "sad_idle.webm": { dir: "video", type: "video/webm" },
+  "sad_begin.webm": { dir: "video", type: "video/webm" },
+  "sad_exit.webm": { dir: "video", type: "video/webm" },
+  "happy.webm": { dir: "video", type: "video/webm" },
+  "celebrate.webm": { dir: "video", type: "video/webm" },
+  "workbench.jpg": { dir: "bg", type: "image/jpeg" },
+  "workbench.webp": { dir: "bg", type: "image/webp" },
+  "workbench.png": { dir: "bg", type: "image/png" },
+};
 
-export function startAssetServer(videoDir) {
-  if (!videoDir || !fs.existsSync(videoDir)) return Promise.resolve(null);
-  const hasIdle = fs.existsSync(path.join(videoDir, "idle.webm"));
-  if (!hasIdle) {
-    console.log("assets/video/ 里还没有 idle.webm，桌宠先不播动作；额度气泡仍可显示。");
+function resolveFile(assetsRoot, name) {
+  const meta = FILES[name];
+  if (!meta) return null;
+  const file = path.join(assetsRoot, meta.dir, name);
+  if (!fs.existsSync(file)) return null;
+  return { file, type: meta.type };
+}
+
+export function startAssetServer(assetsRoot) {
+  if (!assetsRoot || !fs.existsSync(assetsRoot)) return Promise.resolve(null);
+  const hasIdle = !!resolveFile(assetsRoot, "idle.webm");
+  const wallpaper =
+    resolveFile(assetsRoot, "workbench.jpg") ||
+    resolveFile(assetsRoot, "workbench.webp") ||
+    resolveFile(assetsRoot, "workbench.png");
+  if (!hasIdle && !wallpaper) {
+    console.log("assets/ 里还没有 idle.webm 或工作台背景图；桌宠动作和背景都先空着。");
     return Promise.resolve(null);
   }
+  if (!hasIdle) console.log("assets/video/ 里还没有 idle.webm，桌宠先不播动作；额度气泡仍可显示。");
+  if (!wallpaper) console.log("assets/bg/ 里还没有 workbench.jpg，工作台先不铺背景图。");
 
   const server = http.createServer((req, res) => {
     const addr = req.socket.remoteAddress || "";
@@ -49,23 +66,18 @@ export function startAssetServer(videoDir) {
       res.end();
       return;
     }
-    if (!ALLOWED.has(name)) {
-      res.writeHead(404);
-      res.end();
-      return;
-    }
-    const file = path.join(videoDir, name);
-    if (!fs.existsSync(file)) {
+    const found = resolveFile(assetsRoot, name);
+    if (!found) {
       res.writeHead(404);
       res.end();
       return;
     }
     res.writeHead(200, {
-      "Content-Type": "video/webm",
+      "Content-Type": found.type,
       "Cache-Control": "public, max-age=3600",
       "Access-Control-Allow-Origin": "*",
     });
-    fs.createReadStream(file).pipe(res);
+    fs.createReadStream(found.file).pipe(res);
   });
 
   return new Promise((resolve, reject) => {
@@ -73,8 +85,12 @@ export function startAssetServer(videoDir) {
     server.listen(0, "127.0.0.1", () => {
       const addr = server.address();
       const base = `http://127.0.0.1:${addr.port}/`;
-      console.log(`pet clips at ${base} (loopback only)`);
-      resolve({ server, base });
+      console.log(`local assets at ${base} (loopback only)`);
+      resolve({
+        server,
+        base,
+        wallpaper: wallpaper ? base + path.basename(wallpaper.file) : "",
+      });
     });
   });
 }

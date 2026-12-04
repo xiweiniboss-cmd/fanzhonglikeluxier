@@ -3,3 +3,6 @@ node_modules/
 *.log
 assets/video/*.webm
 assets/video/*.mp4
+assets/bg/*.jpg
+assets/bg/*.png
+assets/bg/*.webp
