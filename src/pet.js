@@ -243,14 +243,24 @@ window.__cl_start_pet = function () {
     const talk = document.getElementById("cl-pet-talk");
     if (!talk || !text) return;
     syncTalkSide(pet);
-    talk.textContent = text;
+    while (talk.firstChild) talk.removeChild(talk.firstChild);
+    const bar = el("div", { className: "cl-talk-bar" }, [
+      el("span", { text: "> CLOSURE.EXE" }),
+      el("span", { text: "▪ ▪ ×" }),
+    ]);
+    const body = el("div", { className: "cl-talk-body" }, [
+      el("span", { text: text }),
+      el("span", { className: "cl-talk-cursor", text: "_" }),
+    ]);
+    talk.appendChild(bar);
+    talk.appendChild(body);
     if (typeof talk.removeAttribute === "function") talk.removeAttribute("hidden");
     else if (talk.attributes) delete talk.attributes.hidden;
     if (talkTimer) clearTimeout(talkTimer);
     talkTimer = setTimeout(function () {
       talk.setAttribute("hidden", "");
       talkTimer = null;
-    }, durationMs || 4800);
+    }, durationMs || 5500);
   }
 
   function applyScaleAndPos(pet) {
