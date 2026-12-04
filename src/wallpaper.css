@@ -62,3 +62,9 @@
   position: relative;
   z-index: 1;
 }
+
+/* Antigravity 2.0 独立版：主容器内层使用半透明语义色，让可露希尔淡背景清晰透出 */
+body.theme-standalone [data-chat-panel]::before {
+  opacity: 0.42;
+  filter: saturate(0.92) brightness(0.88);
+}
