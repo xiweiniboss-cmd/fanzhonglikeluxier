@@ -6,3 +6,5 @@ assets/video/*.mp4
 assets/bg/*.jpg
 assets/bg/*.png
 assets/bg/*.webp
+assets/audio/*.ogg
+.runtime/

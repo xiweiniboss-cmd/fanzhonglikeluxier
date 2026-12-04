@@ -114,10 +114,13 @@ const HOST_PROBE = `(function(){
     var loc = window.location;
     var href = String((loc && loc.href) || "");
     if (/^(devtools:|chrome-devtools:|chrome-extension:|chrome-error:|vscode-webview:|vscode-webview-resource:)/i.test(href)) return "non_host";
-    if (/[?&]extensionId=/i.test(href) || /\/extensions\//i.test(href)) return "non_host";
-    if (loc && loc.protocol === "vscode-file:" && /workbench\.html(?:[?#]|$)/i.test(href)) return "host";
+    if (/[?&]extensionId=/i.test(href) || /\\/extensions\\//i.test(href)) return "non_host";
+    if (loc && loc.protocol === "vscode-file:" && /workbench\\.html(?:[?#]|$)/i.test(href)) return "host";
     if (typeof document !== "undefined" && document.querySelector &&
         document.querySelector(".monaco-workbench, #workbench\\\\.parts\\\\.editor, #workbench\\\\.parts\\\\.sidebar"))
+      return "host";
+    if (typeof document !== "undefined" && document.body && document.body.classList &&
+        document.body.classList.contains("theme-standalone") && document.getElementById("root"))
       return "host";
     if (!document || !document.documentElement || document.readyState === "loading" ||
         (loc && (loc.protocol === "chrome-error:" || loc.protocol === "about:" || loc.protocol === "data:")))

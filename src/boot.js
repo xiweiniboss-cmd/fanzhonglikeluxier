@@ -34,7 +34,10 @@
       const input = document.querySelector('[id="antigravity.agentSidePanelInputBox"]');
       const aux = document.getElementById("workbench.parts.auxiliarybar")
         || document.querySelector(".monaco-workbench .part.auxiliarybar");
-      const root = (input && closestPanelRoot(input)) || aux || null;
+      const standaloneRoot = (document.body && document.body.classList && document.body.classList.contains("theme-standalone"))
+        ? (document.querySelector("#root > div") || document.getElementById("root"))
+        : null;
+      const root = (input && closestPanelRoot(input)) || aux || standaloneRoot || null;
       if (!root) return false;
       root.setAttribute("data-chat-panel", "");
       return true;

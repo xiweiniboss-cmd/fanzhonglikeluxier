@@ -1,6 +1,6 @@
-/* 对话区桌宠：只显示 Gemini / Claude / GPT 额度。
-   读不到的那条不渲染；三条都空则隐藏气泡。不写假数字。
-   人物动作由本地守护进程提供视频地址，不把 webm 打进注入包。 */
+/* 对话区桌宠（对照 dsh-closure-pet 适配 Antigravity Gemini / Claude 额度）：
+   - 默认收起额度气泡，点击可露希尔展开（含 5小时额度 + 周额度 + 重置时间）。
+   - 支持点击轮换动作 + 可露希尔像素台词气泡 + 音效、拖拽定位、右键菜单、低额度提醒。 */
 window.__cl_start_pet = function () {
   if (window.__cl_pet_started) return;
   window.__cl_pet_started = true;
@@ -10,15 +10,85 @@ window.__cl_start_pet = function () {
     ["claude", "Claude"],
     ["gpt", "GPT"],
   ];
-  const state = { gemini: "", claude: "", gpt: "" };
+  const INTERACT_CLIPS = ["interact_1.webm", "interact_2.webm", "happy.webm", "celebrate.webm"];
+  const SCALES = [0.5, 0.7, 0.85, 1.0];
+  const BASE_W = 300;
+  const BASE_H = 253;
+  const PREFS_KEY = "cl_closure_pet_prefs_v1";
+  const QUOTA_KEY = "cl_closure_pet_quota_v1";
+
+  const DIALOGUES_CLICK = [
+    "今天也辛苦了，博士。",
+    "烧烤味饼干，来一片？",
+    "给，咖啡。看你那黑眼圈，昨晚又熬夜了吧？",
+    "需要我帮你盯着 Gemini 和 Claude 的剩余额度吗博士？嘿嘿不贵不贵~",
+    "博士，别忘了给我买点零食哦~",
+    "采购部这么多种类的零食，当然是有特殊渠道才能买到啦！不许砍价！",
+    "博士，大家表现得这么好，是不是应该采购点东西奖励一下？",
+    "总工程师确实什么都要懂，不过还是让 Lancet-2 叫我“可爱的可露希尔姐姐”更有趣。",
+    "凯尔希回来就比什么都强，能不能别再让整个罗德岛的事情都来找我啊！",
+    "别担心，不管前面是什么，我都会在工程部等着修你的热水壶的，嘿嘿。",
+  ];
+  const DIALOGUES_LOW = [
+    "博士！Gemini / Claude 额度快见底了\n省着点用啦！",
+    "额度的事……再想想办法吧，博士。",
+    "别太担心，博士。现在的额度我还能再坚持一段时间。",
+  ];
+
+  const state = { gemini: "", claude: "", gpt: "", details: null };
   let mediaBase = "";
+  let interactIdx = 0;
+  let talkTimer = null;
+  let endHandler = null;
+  let warnedLow = false;
+  let quotaOpen = false;
+  let prefs = { sound: true, pinQuota: false, scale: 0.7, right: null, bottom: null };
+
+  function loadJson(key) {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveJson(key, val) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch {}
+  }
+
+  const savedPrefs = loadJson(PREFS_KEY);
+  if (savedPrefs && typeof savedPrefs === "object") {
+    if (typeof savedPrefs.sound === "boolean") prefs.sound = savedPrefs.sound;
+    if (typeof savedPrefs.pinQuota === "boolean") prefs.pinQuota = savedPrefs.pinQuota;
+    if (typeof savedPrefs.scale === "number" && savedPrefs.scale >= 0.4 && savedPrefs.scale <= 1.2) {
+      prefs.scale = savedPrefs.scale;
+    }
+    if (typeof savedPrefs.right === "number") prefs.right = savedPrefs.right;
+    if (typeof savedPrefs.bottom === "number") prefs.bottom = savedPrefs.bottom;
+  }
+  quotaOpen = !!prefs.pinQuota;
+
+  const savedQuota = loadJson(QUOTA_KEY);
+  if (savedQuota && typeof savedQuota === "object") {
+    for (const k of ["gemini", "claude", "gpt"]) {
+      if (typeof savedQuota[k] === "string" && savedQuota[k].trim()) state[k] = savedQuota[k].trim();
+    }
+    if (savedQuota.details && typeof savedQuota.details === "object") {
+      state.details = savedQuota.details;
+    }
+  }
 
   function addStyle() {
     if (document.getElementById("cl-closure-pet-style")) return;
-    const el = document.createElement("style");
-    el.id = "cl-closure-pet-style";
-    el.textContent = window.__cl_pet_css || "";
-    (document.head || document.documentElement).appendChild(el);
+    const elNode = document.createElement("style");
+    elNode.id = "cl-closure-pet-style";
+    elNode.textContent = window.__cl_pet_css || "";
+    (document.head || document.documentElement).appendChild(elNode);
   }
 
   function el(tag, attrs, children) {
@@ -38,6 +108,260 @@ window.__cl_start_pet = function () {
     return node;
   }
 
+  function playSfx(name) {
+    if (!prefs.sound || !mediaBase || typeof Audio !== "function") return;
+    try {
+      const a = new Audio(mediaBase + name);
+      a.volume = 0.45;
+      const p = a.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch {}
+  }
+
+  function parsePctNum(val) {
+    const m = String(val || "").trim().match(/^(\d+(?:\.\d+)?)\s*%$/);
+    return m ? Number(m[1]) : NaN;
+  }
+
+  function isLowQuota() {
+    const g = parsePctNum(state.gemini);
+    const c = parsePctNum(state.claude);
+    const gw = state.details && state.details.gemini ? parsePctNum(state.details.gemini.week) : NaN;
+    const cw = state.details && state.details.claude ? parsePctNum(state.details.claude.week) : NaN;
+    return (Number.isFinite(g) && g <= 20)
+      || (Number.isFinite(c) && c <= 20)
+      || (Number.isFinite(gw) && gw <= 20)
+      || (Number.isFinite(cw) && cw <= 20);
+  }
+
+  function idleClipName() {
+    return isLowQuota() ? "sad_idle.webm" : "idle.webm";
+  }
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function formatResetTime(iso) {
+    if (!iso) return "已满 / 未开始计时";
+    const ts = Date.parse(iso);
+    if (!Number.isFinite(ts) || ts <= 86400000) return "已满 / 未开始计时";
+    const now = Date.now();
+    const diffMs = ts - now;
+    const d = new Date(ts);
+    const nowD = new Date(now);
+    const sameDay = d.getFullYear() === nowD.getFullYear()
+      && d.getMonth() === nowD.getMonth()
+      && d.getDate() === nowD.getDate();
+    const hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    const datePart = sameDay ? ("今日 " + hm) : (pad2(d.getMonth() + 1) + "/" + pad2(d.getDate()) + " " + hm);
+    if (diffMs <= 0) return datePart + " 重置";
+    const totalMin = Math.ceil(diffMs / 60000);
+    const days = Math.floor(totalMin / 1440);
+    const hours = Math.floor((totalMin % 1440) / 60);
+    const mins = totalMin % 60;
+    let rel = "";
+    if (days > 0) rel = days + "天" + (hours > 0 ? hours + "小时" : "") + "后";
+    else if (hours > 0) rel = hours + "小时" + (mins > 0 ? mins + "分" : "") + "后";
+    else rel = mins + "分钟后";
+    return datePart + " 重置（" + rel + "）";
+  }
+
+  function syncQuotaVisibility() {
+    const pet = document.getElementById("cl-pet");
+    const bubble = document.getElementById("cl-pet-bubble");
+    if (!pet || !pet.classList) return;
+    const hasData = !!(bubble && !bubble.hasAttribute("hidden"));
+    const show = hasData && (quotaOpen || prefs.pinQuota);
+    if (typeof pet.classList.add === "function" && typeof pet.classList.remove === "function") {
+      if (show) {
+        pet.classList.remove("cl-quota-closed");
+        pet.classList.add("cl-quota-open");
+      } else {
+        pet.classList.add("cl-quota-closed");
+        pet.classList.remove("cl-quota-open");
+      }
+    }
+  }
+
+  function showTalk(text, durationMs) {
+    const talk = document.getElementById("cl-pet-talk");
+    if (!talk || !text) return;
+    talk.textContent = text;
+    if (typeof talk.removeAttribute === "function") talk.removeAttribute("hidden");
+    else if (talk.attributes) delete talk.attributes.hidden;
+    if (talkTimer) clearTimeout(talkTimer);
+    talkTimer = setTimeout(function () {
+      talk.setAttribute("hidden", "");
+      talkTimer = null;
+    }, durationMs || 4800);
+  }
+
+  function applyScaleAndPos(pet) {
+    if (!pet || !pet.style) return;
+    const w = Math.round(BASE_W * prefs.scale);
+    const h = Math.round(BASE_H * prefs.scale);
+    if (typeof pet.style.setProperty === "function") {
+      pet.style.setProperty("--cl-pet-w", w + "px");
+      pet.style.setProperty("--cl-pet-h", h + "px");
+    }
+    if (typeof prefs.right === "number" && typeof prefs.bottom === "number") {
+      pet.style.right = prefs.right + "px";
+      pet.style.bottom = prefs.bottom + "px";
+    } else {
+      pet.style.right = "";
+      pet.style.bottom = "";
+    }
+  }
+
+  function closeMenu() {
+    const menu = document.getElementById("cl-pet-menu");
+    if (menu) menu.setAttribute("hidden", "");
+  }
+
+  function buildMenu(pet) {
+    const menu = el("div", { id: "cl-pet-menu", hidden: "" });
+    function refreshMenu() {
+      while (menu.firstChild) menu.removeChild(menu.firstChild);
+      const bSound = el("button", { type: "button", text: "音效：" + (prefs.sound ? "开" : "关") });
+      bSound.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        prefs.sound = !prefs.sound;
+        saveJson(PREFS_KEY, prefs);
+        if (prefs.sound) playSfx("click.ogg");
+        closeMenu();
+      });
+      const bPin = el("button", { type: "button", text: "常驻额度：" + (prefs.pinQuota ? "开" : "关") });
+      bPin.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        prefs.pinQuota = !prefs.pinQuota;
+        quotaOpen = prefs.pinQuota;
+        saveJson(PREFS_KEY, prefs);
+        syncQuotaVisibility();
+        closeMenu();
+      });
+      const nextScaleIdx = (SCALES.indexOf(prefs.scale) + 1) % SCALES.length;
+      const bScale = el("button", {
+        type: "button",
+        text: "大小：" + prefs.scale + "x → " + SCALES[nextScaleIdx] + "x",
+      });
+      bScale.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        prefs.scale = SCALES[nextScaleIdx];
+        saveJson(PREFS_KEY, prefs);
+        applyScaleAndPos(pet);
+        closeMenu();
+      });
+      const bReset = el("button", { type: "button", text: "重置位置" });
+      bReset.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        prefs.right = null;
+        prefs.bottom = null;
+        saveJson(PREFS_KEY, prefs);
+        applyScaleAndPos(pet);
+        closeMenu();
+      });
+      menu.appendChild(bSound);
+      menu.appendChild(bPin);
+      menu.appendChild(bScale);
+      menu.appendChild(bReset);
+    }
+    menu._refresh = refreshMenu;
+    return menu;
+  }
+
+  function wireDragAndClick(pet) {
+    if (typeof pet.addEventListener !== "function") return;
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let startRight = 8;
+    let startBottom = 8;
+
+    pet.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== 0) return;
+      if (ev.target && ev.target.closest && ev.target.closest("#cl-pet-menu, #cl-pet-bubble")) return;
+      dragging = true;
+      moved = false;
+      startX = ev.clientX;
+      startY = ev.clientY;
+      const cs = typeof getComputedStyle === "function" ? getComputedStyle(pet) : null;
+      startRight = cs ? parseFloat(cs.right) || 8 : 8;
+      startBottom = cs ? parseFloat(cs.bottom) || 8 : 8;
+      if (typeof pet.setPointerCapture === "function") {
+        try { pet.setPointerCapture(ev.pointerId); } catch {}
+      }
+    });
+
+    pet.addEventListener("pointermove", function (ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) > 5) {
+        moved = true;
+        pet.classList.add("cl-dragging");
+        closeMenu();
+      }
+      if (!moved) return;
+      const vw = typeof window !== "undefined" ? window.innerWidth || 1200 : 1200;
+      const vh = typeof window !== "undefined" ? window.innerHeight || 800 : 800;
+      const maxR = Math.max(8, vw - (pet.offsetWidth || 210) - 8);
+      const maxB = Math.max(8, vh - (pet.offsetHeight || 177) - 8);
+      const nextR = Math.max(8, Math.min(maxR, Math.round(startRight - dx)));
+      const nextB = Math.max(8, Math.min(maxB, Math.round(startBottom - dy)));
+      prefs.right = nextR;
+      prefs.bottom = nextB;
+      pet.style.right = nextR + "px";
+      pet.style.bottom = nextB + "px";
+    });
+
+    pet.addEventListener("pointerup", function (ev) {
+      if (!dragging) return;
+      dragging = false;
+      pet.classList.remove("cl-dragging");
+      if (typeof pet.releasePointerCapture === "function") {
+        try { pet.releasePointerCapture(ev.pointerId); } catch {}
+      }
+      if (moved) {
+        saveJson(PREFS_KEY, prefs);
+        pet._skipNextClick = true;
+        setTimeout(function () { pet._skipNextClick = false; }, 120);
+      }
+    });
+
+    pet.addEventListener("click", function (ev) {
+      if (ev && ev.target && ev.target.closest && ev.target.closest("#cl-pet-menu, #cl-pet-bubble")) return;
+      if (pet._skipNextClick) return;
+      closeMenu();
+      onPetClick(ev);
+    });
+
+    pet.addEventListener("contextmenu", function (ev) {
+      ev.preventDefault();
+      const menu = document.getElementById("cl-pet-menu");
+      if (!menu) return;
+      if (menu.hasAttribute("hidden")) {
+        if (typeof menu._refresh === "function") menu._refresh();
+        menu.removeAttribute("hidden");
+      } else {
+        menu.setAttribute("hidden", "");
+      }
+    });
+
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("click", function (ev) {
+        if (!ev.target || !ev.target.closest || !ev.target.closest("#cl-pet")) {
+          closeMenu();
+          if (!prefs.pinQuota && quotaOpen) {
+            quotaOpen = false;
+            syncQuotaVisibility();
+          }
+        }
+      });
+    }
+  }
+
   function ensurePet(root) {
     if (!root) return null;
     let pet = document.getElementById("cl-pet");
@@ -45,6 +369,7 @@ window.__cl_start_pet = function () {
     const bubble = el("div", { id: "cl-pet-bubble" });
     bubble.id = "cl-pet-bubble";
     bubble.setAttribute("hidden", "");
+    const talk = el("div", { id: "cl-pet-talk", hidden: "" });
     const video = el("video", {
       autoplay: "",
       loop: "",
@@ -57,11 +382,20 @@ window.__cl_start_pet = function () {
     video.setAttribute("playsinline", "");
     pet = el(
       "div",
-      { id: "cl-pet", "data-cl-pet": "", "data-ag-no-i18n": "", "aria-label": "Model quota" },
-      [bubble, video],
+      {
+        id: "cl-pet",
+        className: prefs.pinQuota ? "cl-quota-open" : "cl-quota-closed",
+        "data-cl-pet": "",
+        "data-ag-no-i18n": "",
+        "aria-label": "Model quota",
+      },
+      [bubble, talk, video],
     );
     pet.id = "cl-pet";
-    if (typeof pet.addEventListener === "function") pet.addEventListener("click", onPetClick);
+    const menu = buildMenu(pet);
+    pet.appendChild(menu);
+    applyScaleAndPos(pet);
+    wireDragAndClick(pet);
     if (typeof getComputedStyle === "function") {
       try {
         const pos = getComputedStyle(root).position;
@@ -90,11 +424,15 @@ window.__cl_start_pet = function () {
     return null;
   }
 
-  function applyMedia() {
+  function applyMedia(force) {
     const video = petVideo();
     if (!video || !mediaBase) return;
-    const idle = mediaBase + "idle.webm";
-    if (video.getAttribute("src") === idle && video.src) return;
+    const idle = mediaBase + idleClipName();
+    if (!force && video.getAttribute("src") === idle && video.src) return;
+    if (endHandler && typeof video.removeEventListener === "function") {
+      video.removeEventListener("ended", endHandler);
+      endHandler = null;
+    }
     video.loop = true;
     video.src = idle;
     video.setAttribute("src", idle);
@@ -106,19 +444,26 @@ window.__cl_start_pet = function () {
     }
   }
 
-  function onPetClick(ev) {
-    if (ev && ev.preventDefault) ev.preventDefault();
+  function playOneShot(clipName) {
     const video = petVideo();
     if (!video || !mediaBase) return;
-    const clip = mediaBase + "interact_1.webm";
+    const clip = mediaBase + clipName;
+    if (endHandler && typeof video.removeEventListener === "function") {
+      video.removeEventListener("ended", endHandler);
+    }
     video.loop = false;
-    video.src = clip;
-    video.setAttribute("src", clip);
-    const back = function () {
-      video.removeEventListener("ended", back);
-      applyMedia();
+    if (video.getAttribute("src") === clip) {
+      try { video.currentTime = 0; } catch {}
+    } else {
+      video.src = clip;
+      video.setAttribute("src", clip);
+    }
+    endHandler = function () {
+      video.removeEventListener("ended", endHandler);
+      endHandler = null;
+      applyMedia(true);
     };
-    video.addEventListener("ended", back);
+    if (typeof video.addEventListener === "function") video.addEventListener("ended", endHandler);
     if (typeof video.play === "function") {
       try {
         const p = video.play();
@@ -127,37 +472,130 @@ window.__cl_start_pet = function () {
     }
   }
 
+  function onPetClick(ev) {
+    if (ev && ev.preventDefault) ev.preventDefault();
+    playSfx("click.ogg");
+    const clip = INTERACT_CLIPS[interactIdx % INTERACT_CLIPS.length];
+    interactIdx += 1;
+    playOneShot(clip);
+    if (!prefs.pinQuota) {
+      quotaOpen = !quotaOpen;
+      renderBubble();
+    }
+    const pool = isLowQuota() ? DIALOGUES_LOW : DIALOGUES_CLICK;
+    const line = pool[Math.floor(Math.random() * pool.length)];
+    showTalk(line, 5000);
+  }
+
+  function makeBucketRow(label, val, valId, resetIso) {
+    const n = parsePctNum(val);
+    const rowCls = Number.isFinite(n) && n <= 20 ? "cl-pet-row cl-low" : "cl-pet-row";
+    const valAttrs = { className: "cl-pet-val", text: val };
+    if (valId) valAttrs.id = valId;
+    const nodes = [
+      el("div", { className: rowCls }, [
+        el("span", { className: "cl-pet-name", text: label }),
+        el("span", valAttrs),
+      ]),
+    ];
+    if (resetIso !== undefined) {
+      nodes.push(el("div", { className: "cl-pet-reset", text: formatResetTime(resetIso) }));
+    }
+    return nodes;
+  }
+
   function renderBubble() {
     const bubble = document.getElementById("cl-pet-bubble");
     if (!bubble) return;
     while (bubble.firstChild) bubble.removeChild(bubble.firstChild);
     let has = false;
-    for (let i = 0; i < LABELS.length; i++) {
-      const key = LABELS[i][0];
-      const label = LABELS[i][1];
-      const val = typeof state[key] === "string" ? state[key].trim() : "";
-      if (!val) continue;
-      has = true;
-      const row = el("div", { className: "cl-pet-row", "data-cl-quota": key }, [
-        el("span", { className: "cl-pet-name", text: label }),
-        el("span", { className: "cl-pet-val", text: val, id: "cl-pet-val-" + key }),
-      ]);
-      bubble.appendChild(row);
+    const d = state.details && typeof state.details === "object" ? state.details : null;
+
+    if (d && (d.gemini || d.claude)) {
+      if (d.gemini && (d.gemini.h5 || d.gemini.week)) {
+        has = true;
+        const gNodes = [el("div", { className: "cl-pet-group-title", text: "◆ Gemini" })];
+        if (d.gemini.h5) {
+          makeBucketRow("5小时额度", d.gemini.h5, "cl-pet-val-gemini", d.gemini.h5Reset).forEach((n) => gNodes.push(n));
+        }
+        if (d.gemini.week) {
+          const id = d.gemini.h5 ? "" : "cl-pet-val-gemini";
+          makeBucketRow("周额度", d.gemini.week, id, d.gemini.weekReset).forEach((n) => gNodes.push(n));
+        }
+        bubble.appendChild(el("div", { className: "cl-pet-group", "data-cl-quota": "gemini" }, gNodes));
+      }
+      if (d.claude && (d.claude.h5 || d.claude.week)) {
+        has = true;
+        const cNodes = [el("div", { className: "cl-pet-group-title", text: "◆ Claude / GPT" })];
+        if (d.claude.h5) {
+          makeBucketRow("5小时额度", d.claude.h5, "cl-pet-val-claude", d.claude.h5Reset).forEach((n) => cNodes.push(n));
+        }
+        if (d.claude.week) {
+          const id = d.claude.h5 ? "" : "cl-pet-val-claude";
+          makeBucketRow("周额度", d.claude.week, id, d.claude.weekReset).forEach((n) => cNodes.push(n));
+        }
+        bubble.appendChild(el("div", { className: "cl-pet-group", "data-cl-quota": "claude" }, cNodes));
+      }
+    } else {
+      for (let i = 0; i < LABELS.length; i++) {
+        const key = LABELS[i][0];
+        const label = LABELS[i][1];
+        const val = typeof state[key] === "string" ? state[key].trim() : "";
+        if (!val) continue;
+        has = true;
+        const n = parsePctNum(val);
+        const rowCls = Number.isFinite(n) && n <= 20 ? "cl-pet-row cl-low" : "cl-pet-row";
+        const row = el("div", { className: rowCls, "data-cl-quota": key }, [
+          el("span", { className: "cl-pet-name", text: label }),
+          el("span", { className: "cl-pet-val", text: val, id: "cl-pet-val-" + key }),
+        ]);
+        bubble.appendChild(row);
+      }
     }
+
     if (has) {
       if (typeof bubble.removeAttribute === "function") bubble.removeAttribute("hidden");
       else if (bubble.attributes) delete bubble.attributes.hidden;
     } else {
       bubble.setAttribute("hidden", "");
     }
+    syncQuotaVisibility();
   }
 
-  function applyQuota(next) {
+  function applyQuota(next, persist) {
     if (!next || typeof next !== "object") return;
+    const wasLow = isLowQuota();
+    let changed = false;
     for (const key of ["gemini", "claude", "gpt"]) {
-      if (typeof next[key] === "string") state[key] = next[key];
+      if (typeof next[key] === "string" && next[key] !== state[key]) {
+        state[key] = next[key];
+        changed = true;
+      }
+    }
+    if (next.details && typeof next.details === "object") {
+      state.details = next.details;
+      changed = true;
+    } else if (!next.details && !next.gemini && !next.claude && !next.gpt) {
+      state.details = null;
+    }
+    if (persist && (state.gemini || state.claude || state.gpt)) {
+      saveJson(QUOTA_KEY, state);
     }
     renderBubble();
+    const nowLow = isLowQuota();
+    if (nowLow && !warnedLow) {
+      warnedLow = true;
+      playSfx("fail.ogg");
+      showTalk(DIALOGUES_LOW[0], 6000);
+      applyMedia(true);
+    } else if (wasLow && !nowLow && (state.gemini || state.claude)) {
+      warnedLow = false;
+      playSfx("coin.ogg");
+      playOneShot("celebrate.webm");
+      showTalk("额度恢复啦~可露希尔继续为你效力！", 5000);
+    } else if (changed && !endHandler) {
+      applyMedia(false);
+    }
   }
 
   function formatFraction(n) {
@@ -197,9 +635,13 @@ window.__cl_start_pet = function () {
   }
 
   function remainingInSlice(slice) {
-    const five = /(?:five hour limit remaining|5\s*小时剩余额度)\s*[:：]?\s*(\d+(?:\.\d+)?\s*%)/i.exec(slice);
-    const week = /(?:weekly limit remaining|每周剩余额度)\s*[:：]?\s*(\d+(?:\.\d+)?\s*%)/i.exec(slice);
-    return pickBucket(five ? formatPercentText(five[1]) : "", week ? formatPercentText(week[1]) : "");
+    const five = /(?:five hour limit remaining|5\s*小时剩余额度|5h\s*remaining)\s*[:：]?\s*(\d+(?:\.\d+)?\s*%)/i.exec(slice);
+    const week = /(?:weekly limit remaining|每周剩余额度|weekly\s*remaining)\s*[:：]?\s*(\d+(?:\.\d+)?\s*%)/i.exec(slice);
+    const generic = /(?:remaining|剩余)\s*[:：]?\s*(\d+(?:\.\d+)?\s*%)/i.exec(slice);
+    return pickBucket(
+      five ? formatPercentText(five[1]) : "",
+      week ? formatPercentText(week[1]) : generic ? formatPercentText(generic[1]) : "",
+    );
   }
 
   function scrapeDom() {
@@ -208,8 +650,8 @@ window.__cl_start_pet = function () {
     if (!raw) return null;
     const hay = raw.replace(/\u00a0/g, " ");
     const low = hay.toLowerCase();
-    const geminiAt = findLabelIndex(low, ["gemini models", "gemini 模型"]);
-    const sharedAt = findLabelIndex(low, ["claude and gpt models", "claude 与 gpt 模型"]);
+    const geminiAt = findLabelIndex(low, ["gemini models", "gemini 模型", "gemini quota"]);
+    const sharedAt = findLabelIndex(low, ["claude and gpt models", "claude 与 gpt 模型", "claude models", "claude 模型", "claude quota"]);
     const out = { gemini: "", claude: "", gpt: "" };
     if (geminiAt !== null) {
       const next = sharedAt !== null && sharedAt > geminiAt ? sharedAt : -1;
@@ -240,11 +682,14 @@ window.__cl_start_pet = function () {
   }
 
   function setQuota(next) {
-    applyQuota(next);
+    applyQuota(next, false);
   }
 
   window.clPetQuota = setQuota;
-  window.__cl_set_quota = setQuota;
+  window.__cl_set_quota = function (next) {
+    if (!next || typeof next !== "object") return;
+    if (next.gemini || next.claude || next.gpt || next.details) applyQuota(next, true);
+  };
   window.__cl_set_pet_media = function (info) {
     if (!info) return;
     let base = typeof info === "string" ? info : info.base || "";
@@ -260,7 +705,7 @@ window.__cl_start_pet = function () {
   function tick() {
     if (!document.getElementById("cl-pet")) mount();
     const scraped = scrapeDom();
-    if (scraped) applyQuota(scraped);
+    if (scraped) applyQuota(scraped, true);
   }
 
   try {

@@ -33,6 +33,7 @@ function resolveAgy() {
   if (process.platform === "win32") {
     const localAppData = process.env.LOCALAPPDATA || path.join(home, "AppData", "Local");
     candidates.push(
+      path.join(localAppData, "agy", "bin", "agy.exe"),
       path.join(localAppData, "Programs", "Antigravity", "bin", "agy.exe"),
       path.join(localAppData, "Programs", "Antigravity", "resources", "bin", "agy.exe"),
     );
@@ -75,17 +76,39 @@ function windowOf(bucket) {
   return "";
 }
 
-function pickBuckets(buckets) {
+function validResetTime(bucket) {
+  const raw = bucket?.reset_time ?? bucket?.resetTime ?? "";
+  if (!raw || typeof raw !== "string") return "";
+  const ts = Date.parse(raw);
+  if (!Number.isFinite(ts) || ts <= 86_400_000) return "";
+  return raw;
+}
+
+function pickBucketDetails(buckets) {
   let five = "";
+  let fiveReset = "";
   let weekly = "";
+  let weeklyReset = "";
   for (const b of buckets || []) {
     const win = windowOf(b);
     const rem = remainingOf(b);
     if (!rem) continue;
-    if (win === "5h" && !five) five = rem;
-    else if (win === "weekly" && !weekly) weekly = rem;
+    const rst = validResetTime(b);
+    if (win === "5h" && !five) {
+      five = rem;
+      fiveReset = rst;
+    } else if (win === "weekly" && !weekly) {
+      weekly = rem;
+      weeklyReset = rst;
+    }
   }
-  return five || weekly || "";
+  return {
+    primary: five || weekly || "",
+    h5: five,
+    h5Reset: fiveReset,
+    week: weekly,
+    weekReset: weeklyReset,
+  };
 }
 
 function classify(group) {
@@ -108,15 +131,19 @@ function parseUsage(stdout) {
   if (parsed.status && String(parsed.status).toUpperCase() !== "SUCCESS") return null;
   const data = parsed.command?.data || parsed.data || parsed;
   const groups = Array.isArray(data?.groups) ? data.groups : [];
-  const out = { gemini: "", claude: "", gpt: "" };
+  const out = { gemini: "", claude: "", gpt: "", details: { gemini: null, claude: null } };
   for (const g of groups) {
     const kind = classify(g);
-    const value = pickBuckets(g?.buckets);
-    if (!kind || !value) continue;
-    if (kind === "gemini") out.gemini = value;
+    const info = pickBucketDetails(g?.buckets);
+    if (!kind || !info.primary) continue;
+    if (kind === "gemini") {
+      out.gemini = info.primary;
+      out.details.gemini = { h5: info.h5, h5Reset: info.h5Reset, week: info.week, weekReset: info.weekReset };
+    }
     if (kind === "shared") {
-      out.claude = value;
-      out.gpt = value;
+      out.claude = info.primary;
+      out.gpt = info.primary;
+      out.details.claude = { h5: info.h5, h5Reset: info.h5Reset, week: info.week, weekReset: info.weekReset };
     }
   }
   return out;

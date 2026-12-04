@@ -43,3 +43,32 @@
   --vscode-list-activeSelectionBackground: color-mix(in srgb, var(--cl-violet) 28%, transparent);
   --vscode-list-hoverBackground: color-mix(in srgb, var(--cl-violet) 16%, transparent);
 }
+
+/* 映射到 Antigravity 2.0 独立版语义色（覆盖 html 行内主题变量） */
+html.cl-closure-skin {
+  --background: var(--cl-bg) !important;
+  --content: var(--cl-bg) !important;
+  --foreground: var(--cl-text) !important;
+  --primary: var(--cl-violet) !important;
+  --primary-foreground: #ffffff !important;
+  --link: var(--cl-cyan) !important;
+  --secondary: color-mix(in srgb, var(--cl-violet) 18%, transparent) !important;
+  --secondary-foreground: var(--cl-text) !important;
+  --muted: color-mix(in srgb, var(--cl-violet) 10%, transparent) !important;
+  --muted-foreground: var(--cl-muted) !important;
+  --sidebar: var(--cl-px-outer) !important;
+  --sidebar-secondary: color-mix(in srgb, var(--cl-violet) 22%, transparent) !important;
+  --sidebar-muted: color-mix(in srgb, var(--cl-violet) 12%, transparent) !important;
+  --shell: var(--cl-px-outer) !important;
+  --card: var(--cl-card) !important;
+  --card-border: color-mix(in srgb, var(--cl-violet) 40%, transparent) !important;
+  --border: color-mix(in srgb, var(--cl-violet) 32%, transparent) !important;
+  --glass: var(--cl-card) !important;
+  --glass-border: color-mix(in srgb, var(--cl-cyan) 32%, transparent) !important;
+  --onyx-frame: var(--cl-px-outer) !important;
+  --onyx-well: var(--cl-bg) !important;
+  --onyx-raised: #12142b !important;
+  --onyx-selected: color-mix(in srgb, var(--cl-violet) 30%, #12142b) !important;
+  --onyx-key: #1b1d3d !important;
+  --home-glow: color-mix(in srgb, var(--cl-violet) 22%, transparent) !important;
+}
