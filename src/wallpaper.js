@@ -1,4 +1,4 @@
-/* 由守护进程传入本机背景图地址。没有地址就不铺，不写死远程或 data URI。 */
+/* 由守护进程传入本机 wallpaper.webp 地址。没有地址就保持 --cl-wallpaper: none，不写死远程或 data URI。 */
 window.__cl_set_workbench_bg = function (url) {
   try {
     const href = typeof url === "string" ? url : url && (url.url || url.href || "");
@@ -16,9 +16,7 @@ window.__cl_set_workbench_bg = function (url) {
       return;
     }
     const safe = s.replace(/["\\]/g, "");
-    const root = document.documentElement;
-    root.style.setProperty("--cl-workbench-bg-image", 'url("' + safe + '")');
-    root.classList.add("cl-workbench-bg");
+    document.documentElement.style.setProperty("--cl-wallpaper", 'url("' + safe + '")');
   } catch (err) {
     console.warn("[closure-skin] workbench background skipped:", err && err.message);
   }

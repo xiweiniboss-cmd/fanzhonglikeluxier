@@ -19,6 +19,7 @@ const FILES = {
   "sad_exit.webm": { dir: "video", type: "video/webm" },
   "happy.webm": { dir: "video", type: "video/webm" },
   "celebrate.webm": { dir: "video", type: "video/webm" },
+  "wallpaper.webp": { dir: "bg", type: "image/webp" },
   "workbench.jpg": { dir: "bg", type: "image/jpeg" },
   "workbench.webp": { dir: "bg", type: "image/webp" },
   "workbench.png": { dir: "bg", type: "image/png" },
@@ -36,15 +37,16 @@ export function startAssetServer(assetsRoot) {
   if (!assetsRoot || !fs.existsSync(assetsRoot)) return Promise.resolve(null);
   const hasIdle = !!resolveFile(assetsRoot, "idle.webm");
   const wallpaper =
-    resolveFile(assetsRoot, "workbench.jpg") ||
+    resolveFile(assetsRoot, "wallpaper.webp") ||
     resolveFile(assetsRoot, "workbench.webp") ||
+    resolveFile(assetsRoot, "workbench.jpg") ||
     resolveFile(assetsRoot, "workbench.png");
   if (!hasIdle && !wallpaper) {
     console.log("assets/ 里还没有 idle.webm 或工作台背景图；桌宠动作和背景都先空着。");
     return Promise.resolve(null);
   }
   if (!hasIdle) console.log("assets/video/ 里还没有 idle.webm，桌宠先不播动作；额度气泡仍可显示。");
-  if (!wallpaper) console.log("assets/bg/ 里还没有 workbench.jpg，工作台先不铺背景图。");
+  if (!wallpaper) console.log("assets/bg/ 里还没有 wallpaper.webp，工作台先不铺背景图。");
 
   const server = http.createServer((req, res) => {
     const addr = req.socket.remoteAddress || "";

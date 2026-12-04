@@ -158,7 +158,7 @@ __INJECT__
       window.__cl_set_pet_media({ idle: "../assets/video/idle.webm" });
     }
     if (window.__cl_set_workbench_bg) {
-      window.__cl_set_workbench_bg("../assets/bg/workbench.jpg");
+      window.__cl_set_workbench_bg("../assets/bg/wallpaper.webp");
     }
   </script>
 </body>

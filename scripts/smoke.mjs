@@ -321,19 +321,22 @@ if (!parsed || parsed.gemini !== "72%" || parsed.claude !== "41%" || parsed.gpt 
 if (parseUsage("") !== null) fail("empty usage json must not invent numbers");
 if (parseUsage("{") !== null) fail("broken usage json must not invent numbers");
 
-if (!bundle.includes("__cl_set_workbench_bg") || !bundle.includes("--cl-workbench-bg-opacity")) {
+if (!bundle.includes("__cl_set_workbench_bg") || !bundle.includes("--cl-wallpaper-opacity")) {
   fail("missing workbench wallpaper runtime");
 }
 if (bundle.includes("data:image")) fail("wallpaper must not be packed into inject.js");
 if (bundle.includes("--vscode-editor-background")) fail("must not override editor background token");
 if (!document.getElementById("cl-closure-wallpaper")) fail("wallpaper style missing");
-if (documentElement.classList.contains("cl-workbench-bg")) fail("wallpaper class must wait for a local url");
+if (!bundle.includes("[data-chat-panel]::before") || !bundle.includes("--cl-wallpaper-opacity: 0.2")) {
+  fail("wallpaper must target chrome/chat at 20% opacity");
+}
+if (bundle.includes("html.cl-workbench-bg .monaco-editor")) fail("wallpaper must not paint through the editor");
+if (documentElement.style["--cl-wallpaper"]) fail("wallpaper var must wait for a local url");
 windowObj.__cl_set_workbench_bg("https://example.com/evil.png");
-if (documentElement.classList.contains("cl-workbench-bg")) fail("remote wallpaper url must be ignored");
-windowObj.__cl_set_workbench_bg("../assets/bg/workbench.jpg");
-if (!documentElement.classList.contains("cl-workbench-bg")) fail("local wallpaper url should apply");
-if (documentElement.style["--cl-workbench-bg-image"] !== 'url("../assets/bg/workbench.jpg")') {
-  fail(`wallpaper css var mismatch: ${documentElement.style["--cl-workbench-bg-image"]}`);
+if (documentElement.style["--cl-wallpaper"]) fail("remote wallpaper url must be ignored");
+windowObj.__cl_set_workbench_bg("../assets/bg/wallpaper.webp");
+if (documentElement.style["--cl-wallpaper"] !== 'url("../assets/bg/wallpaper.webp")') {
+  fail(`wallpaper css var mismatch: ${documentElement.style["--cl-wallpaper"]}`);
 }
 
 console.log("smoke ok");

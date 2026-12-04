@@ -1,45 +1,64 @@
-/* 工作台背景图由本地守护进程提供，不要把原图打进 inject.js。
-   压淡显示，不挡代码，也不改编辑区前景/背景 token。 */
-html.cl-workbench-bg {
-  --cl-workbench-bg-opacity: 0.2;
-  background-color: var(--cl-bg, #0a0b16);
+/* 维什戴尔：工作区淡背景。
+   博士提供的可露希尔立绘。图由守护进程提供 wallpaper.webp，不打进 inject.js。
+   侧栏、活动栏、顶栏、状态栏、对话区用同一张 fixed 背景，淡到约 20%；
+   编辑器、终端不铺图，保持实色，不挡代码。
+   boot 把 --cl-wallpaper 设成回环地址；没图时这层自动空着。 */
+
+:root {
+  --cl-wallpaper: none;
+  --cl-wallpaper-opacity: 0.2;
 }
-html.cl-workbench-bg::before {
+
+#workbench\.parts\.sidebar,
+#workbench\.parts\.activitybar,
+#workbench\.parts\.titlebar,
+#workbench\.parts\.auxiliarybar,
+#workbench\.parts\.statusbar,
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.auxiliarybar,
+.monaco-workbench .part.statusbar,
+[data-chat-panel] {
+  position: relative;
+}
+
+#workbench\.parts\.sidebar::before,
+#workbench\.parts\.activitybar::before,
+#workbench\.parts\.titlebar::before,
+#workbench\.parts\.auxiliarybar::before,
+#workbench\.parts\.statusbar::before,
+.monaco-workbench .part.sidebar::before,
+.monaco-workbench .part.activitybar::before,
+.monaco-workbench .part.titlebar::before,
+.monaco-workbench .part.auxiliarybar::before,
+.monaco-workbench .part.statusbar::before,
+[data-chat-panel]::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image: var(--cl-workbench-bg-image, none);
+  background-image: var(--cl-wallpaper);
   background-size: cover;
-  background-position: center;
+  background-position: 78% 42%;
   background-repeat: no-repeat;
-  opacity: var(--cl-workbench-bg-opacity, 0.2);
+  background-attachment: fixed;
+  opacity: var(--cl-wallpaper-opacity);
+  filter: saturate(0.85) brightness(0.7);
 }
-html.cl-workbench-bg body,
-html.cl-workbench-bg .monaco-workbench {
+
+#workbench\.parts\.sidebar > *,
+#workbench\.parts\.activitybar > *,
+#workbench\.parts\.titlebar > *,
+#workbench\.parts\.auxiliarybar > *,
+#workbench\.parts\.statusbar > *,
+.monaco-workbench .part.sidebar > *,
+.monaco-workbench .part.activitybar > *,
+.monaco-workbench .part.titlebar > *,
+.monaco-workbench .part.auxiliarybar > *,
+.monaco-workbench .part.statusbar > *,
+[data-chat-panel] > * {
   position: relative;
   z-index: 1;
-  background-color: transparent;
-}
-/* 面板略透，让淡背景透出来；编辑区再压一层，保证代码可读。不改 --vscode-editor-* token。 */
-html.cl-workbench-bg .monaco-workbench .part.sidebar,
-html.cl-workbench-bg .monaco-workbench .part.activitybar,
-html.cl-workbench-bg .monaco-workbench .part.titlebar,
-html.cl-workbench-bg .monaco-workbench .part.auxiliarybar,
-html.cl-workbench-bg .monaco-workbench .part.statusbar,
-html.cl-workbench-bg .monaco-workbench .part.panel,
-html.cl-workbench-bg .monaco-workbench .part.editor,
-html.cl-workbench-bg #workbench\.parts\.sidebar,
-html.cl-workbench-bg #workbench\.parts\.activitybar,
-html.cl-workbench-bg #workbench\.parts\.titlebar,
-html.cl-workbench-bg #workbench\.parts\.auxiliarybar,
-html.cl-workbench-bg #workbench\.parts\.statusbar,
-html.cl-workbench-bg #workbench\.parts\.editor {
-  background-color: color-mix(in srgb, var(--cl-bg, #0a0b16) 82%, transparent);
-}
-html.cl-workbench-bg .monaco-editor,
-html.cl-workbench-bg .monaco-editor .monaco-editor-background,
-html.cl-workbench-bg .monaco-editor .margin {
-  background-color: color-mix(in srgb, var(--cl-bg, #0a0b16) 90%, transparent);
 }
