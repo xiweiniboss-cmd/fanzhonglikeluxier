@@ -70,6 +70,8 @@ window.__cl_start_pet = function () {
   let lastTalkLine = "";
   let talkTimer = null;
   let endHandler = null;
+  let playingOneShot = false;
+  let swapSeq = 0;
   let warnedLow = false;
   let quotaOpen = false;
   let isThinking = false;
@@ -460,23 +462,19 @@ window.__cl_start_pet = function () {
     const talk = el("div", { id: "cl-pet-talk", hidden: "" });
     const videoA = el("video", {
       className: "cl-v-active",
-      autoplay: "",
-      loop: "",
       muted: "",
       playsinline: "",
       preload: "auto",
     });
     const videoB = el("video", {
-      autoplay: "",
-      loop: "",
       muted: "",
       playsinline: "",
       preload: "auto",
     });
     for (const v of [videoA, videoB]) {
       v.muted = true;
-      v.autoplay = true;
-      v.loop = true;
+      v.autoplay = false;
+      v.loop = false;
       v.setAttribute("playsinline", "");
     }
     pet = el(
@@ -544,12 +542,13 @@ window.__cl_start_pet = function () {
     if (!pair.standby || pair.standby === pair.active || !mediaBase || !clipName) return;
     const url = mediaBase + clipName;
     if (pair.standby.getAttribute("src") === url) return;
+    pair.standby.autoplay = false;
     pair.standby.loop = false;
-    pair.standby.src = url;
-    pair.standby.setAttribute("src", url);
     if (typeof pair.standby.pause === "function") {
       try { pair.standby.pause(); } catch {}
     }
+    pair.standby.src = url;
+    pair.standby.setAttribute("src", url);
     if (typeof pair.standby.load === "function") {
       try { pair.standby.load(); } catch {}
     }
@@ -561,6 +560,8 @@ window.__cl_start_pet = function () {
     const url = mediaBase + clipName;
     const prev = pair.active;
     const target = pair.standby || pair.active;
+    const mySeq = ++swapSeq;
+    playingOneShot = !loop;
 
     if (endHandler && typeof prev.removeEventListener === "function") {
       prev.removeEventListener("ended", endHandler);
@@ -573,7 +574,10 @@ window.__cl_start_pet = function () {
       if (!loop) {
         try { prev.currentTime = 0; } catch {}
         if (onEnded && typeof prev.addEventListener === "function") {
-          endHandler = onEnded;
+          endHandler = function () {
+            if (mySeq !== swapSeq) return;
+            onEnded();
+          };
           prev.addEventListener("ended", endHandler);
         }
       }
@@ -581,16 +585,25 @@ window.__cl_start_pet = function () {
       return;
     }
 
+    target.autoplay = false;
     target.loop = !!loop;
     const alreadyLoaded = target.getAttribute("src") === url && (target.readyState || 0) >= 2;
     if (!alreadyLoaded) {
+      if (typeof target.pause === "function") {
+        try { target.pause(); } catch {}
+      }
       target.src = url;
       target.setAttribute("src", url);
-    } else {
-      try { target.currentTime = 0; } catch {}
+      if (typeof target.load === "function") {
+        try { target.load(); } catch {}
+      }
     }
 
     const commitSwap = function () {
+      if (mySeq !== swapSeq) return;
+      if (!loop) {
+        try { target.currentTime = 0; } catch {}
+      }
       if (target !== prev) {
         if (target.classList && typeof target.classList.add === "function") target.classList.add("cl-v-active");
         if (prev.classList && typeof prev.classList.remove === "function") prev.classList.remove("cl-v-active");
@@ -599,7 +612,10 @@ window.__cl_start_pet = function () {
         }
       }
       if (!loop && onEnded && typeof target.addEventListener === "function") {
-        endHandler = onEnded;
+        endHandler = function () {
+          if (mySeq !== swapSeq) return;
+          onEnded();
+        };
         target.addEventListener("ended", endHandler);
       }
       safePlay(target);
@@ -618,13 +634,13 @@ window.__cl_start_pet = function () {
         commitSwap();
       };
       target.addEventListener("canplay", onReady);
-      safePlay(target);
     }
   }
 
   function applyMedia(force) {
     const pair = activeAndStandby();
     if (!pair.active || !mediaBase) return;
+    if (!force && playingOneShot) return;
     const clip = idleClipName();
     const url = mediaBase + clip;
     if (!force && pair.active.getAttribute("src") === url && pair.active.src) {
@@ -641,6 +657,7 @@ window.__cl_start_pet = function () {
         pair.active.removeEventListener("ended", endHandler);
       }
       endHandler = null;
+      playingOneShot = false;
       applyMedia(true);
     });
   }
@@ -660,9 +677,11 @@ window.__cl_start_pet = function () {
   function onPetClick(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
     playSfx("click.ogg");
-    const clip = INTERACT_CLIPS[interactIdx % INTERACT_CLIPS.length];
-    interactIdx += 1;
-    playOneShot(clip);
+    if (!playingOneShot) {
+      const clip = INTERACT_CLIPS[interactIdx % INTERACT_CLIPS.length];
+      interactIdx += 1;
+      playOneShot(clip);
+    }
     if (!prefs.pinQuota) {
       quotaOpen = !quotaOpen;
       renderBubble();
@@ -893,8 +912,11 @@ window.__cl_start_pet = function () {
     base = String(base || "");
     if (!base) return;
     if (base.slice(-1) !== "/") base += "/";
+    const sameBase = mediaBase === base;
     mediaBase = base;
-    applyMedia();
+    const pair = activeAndStandby();
+    if (sameBase && pair.active && pair.active.src) return;
+    applyMedia(false);
   };
   window.__cl_refresh_pet = tick;
 
