@@ -74,3 +74,17 @@ body.theme-standalone .agy-shell,
 body.theme-standalone .agy-inset-shell {
   background: transparent !important;
 }
+
+/* 打开系统设置或其他弹窗时：大幅压暗背景图并提高弹窗底色不透明度，确保设置文字清晰可读 */
+body.theme-standalone:has(.settings-modal-container, .agy-dialog, [role="dialog"]) [data-chat-panel]::before {
+  opacity: 0.08;
+}
+
+body.theme-standalone .settings-modal-container,
+body.theme-standalone .agy-dialog {
+  --background: rgba(10, 11, 22, 0.96);
+  --content: rgba(10, 11, 22, 0.96);
+  --sidebar: rgba(6, 7, 15, 0.97);
+  --onyx-well: rgba(10, 11, 22, 0.96);
+  background: rgba(10, 11, 22, 0.95) !important;
+}
